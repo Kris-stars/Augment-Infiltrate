@@ -1,10 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem; // NEW: needed for InputValue
+using UnityEngine.InputSystem; 
  
-// Requires a PlayerInput component on the same GameObject
-// Behavior = "Send Messages", with actions named: Move, Jump, Sprint, Crouch
 
 [RequireComponent(typeof(PlayerInput))]
 public class PlayerMovement : MonoBehaviour
@@ -33,9 +31,8 @@ public class PlayerMovement : MonoBehaviour
     [Header("Crouching")]
     public float crouchSpeed;
     public float crouchYScale;
+    public float slideYScale;
     private float startYScale;
- 
-    // (Keybinds header removed - keys are now set in the Input Actions asset)
  
     [Header("Ground Check")]
     public float playerHeight;
@@ -49,13 +46,15 @@ public class PlayerMovement : MonoBehaviour
  
     public Transform orientation;
  
-    // NEW: input state, filled by the On... callbacks
-    // public so Sliding / WallRunning scripts can read them instead of Input.GetKey
     [HideInInspector] public Vector2 moveInput;
     [HideInInspector] public bool jumpHeld;
     [HideInInspector] public bool sprintHeld;
-    [HideInInspector] public bool crouchHeld;
- 
+    //[HideInInspector] public bool crouchHeld;
+
+    PlayerInput playerInput;
+    InputAction crouchAction;
+    public bool crouchHeld => crouchAction != null && crouchAction.IsPressed();
+
     Vector3 moveDirection;
  
     Rigidbody rb;
@@ -83,12 +82,10 @@ public class PlayerMovement : MonoBehaviour
         readyToJump = true;
  
         startYScale = transform.localScale.y;
+
+        playerInput = GetComponent<PlayerInput>();
+        crouchAction = playerInput.actions["Crouch"];
     }
- 
-    // ---------------------------------------------------------------
-    // INPUT CALLBACKS (called automatically by PlayerInput)
-    // The method name must be "On" + action name
-    // ---------------------------------------------------------------
  
     public void OnMove(InputValue value)
     {
@@ -107,32 +104,25 @@ public class PlayerMovement : MonoBehaviour
             Invoke(nameof(ResetJump), jumpCooldown);
         }
     }
- 
+
+    
+
     public void OnSprint(InputValue value)
     {
-        sprintHeld = value.isPressed;
+        if (value.isPressed)
+            sprintHeld = !sprintHeld;
 
     }
  
     public void OnCrouch(InputValue value)
     {
-        crouchHeld = value.isPressed;
  
-        if (value.isPressed)
+        if (value.isPressed && !sprintHeld)
         {
-            // start crouch
-            transform.localScale = new Vector3(transform.localScale.x, crouchYScale, transform.localScale.z);
             rb.AddForce(Vector3.down * 5f, ForceMode.Impulse);
         }
-        else
-        {
-            // stop crouch
-            transform.localScale = new Vector3(transform.localScale.x, startYScale, transform.localScale.z);
-        }
     }
- 
-    // ---------------------------------------------------------------
- 
+  
     private void Update()
     {
         // ground check
@@ -141,7 +131,11 @@ public class PlayerMovement : MonoBehaviour
         
         SpeedControl();
         StateHandler();
- 
+        UpdateScale();
+
+        if (crouchHeld || moveInput == Vector2.zero)
+            sprintHeld = false;
+
         // handle drag
         if (grounded)
             rb.linearDamping = groundDrag;
@@ -168,15 +162,9 @@ public class PlayerMovement : MonoBehaviour
             state = MovementState.walking;
             desiredMoveSpeed = walkSpeed;
 
-            // Mode - Sprinting
-            if (sprintHeld)
-            {
-                state = MovementState.sprinting;
-                desiredMoveSpeed = sprintSpeed;
-            }
-
+           
             // Mode - Sliding
-            else if (sliding)
+            if (sliding)
             {
                 state = MovementState.sliding;
 
@@ -186,7 +174,6 @@ public class PlayerMovement : MonoBehaviour
                 else
                     desiredMoveSpeed = sprintSpeed;
             }
-
             // Mode - Crouching
             else if (crouchHeld)
             {
@@ -200,41 +187,15 @@ public class PlayerMovement : MonoBehaviour
                 state = MovementState.wallrunning;
                 desiredMoveSpeed = wallrunSpeed;
             }
+            // Mode - Sprinting
+            else if (sprintHeld)
+            {
+                state = MovementState.sprinting;
+                desiredMoveSpeed = sprintSpeed;
+            }
+
+
         }
-
-        //// Mode - Sprinting
-        //else if (grounded && sprintHeld)
-        //{
-        //    state = MovementState.sprinting;
-        //    desiredMoveSpeed = sprintSpeed;
-        //}
-
-        //// Mode - Sliding
-        //else if (sliding)
-        //{
-        //    state = MovementState.sliding;
-
-        //    if (OnSlope() && rb.linearVelocity.y < 0.1f)
-        //        desiredMoveSpeed = slideSpeed;
-
-        //    else
-        //        desiredMoveSpeed = sprintSpeed;
-        //}
-
-        //// Mode - Crouching
-        //else if (crouchHeld)
-        //{
-        //    state = MovementState.crouching;
-        //    desiredMoveSpeed = crouchSpeed;
-        //}
-
-        //// Mode - Wallrunning
-        //else if (wallrunning)
-        //{
-        //    state = MovementState.wallrunning;
-        //    desiredMoveSpeed = wallrunSpeed;
-        //}
-
  
         // check if desiredMoveSpeed has changed drastically
         if (Mathf.Abs(desiredMoveSpeed - lastDesiredMoveSpeed) > 4f && moveSpeed != 0)
@@ -249,7 +210,19 @@ public class PlayerMovement : MonoBehaviour
  
         lastDesiredMoveSpeed = desiredMoveSpeed;
     }
- 
+
+    private void UpdateScale()
+    {
+        float targetY = startYScale;
+
+        if (sliding) 
+            targetY = slideYScale;
+        else if (crouchHeld) 
+            targetY = crouchYScale;
+
+        transform.localScale = new Vector3(transform.localScale.x, targetY, transform.localScale.z);
+    }
+
     private IEnumerator SmoothlyLerpMoveSpeed()
     {
         // smoothly lerp movementSpeed to desired value
