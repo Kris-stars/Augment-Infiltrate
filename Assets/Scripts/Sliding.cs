@@ -16,35 +16,22 @@ public class Sliding : MonoBehaviour
     public float slideForce;
     private float slideTimer;
 
-    //public float slideYScale;
-    //private float startYScale;
-
-    // (Input header removed - slide uses the same "Crouch" action as PlayerMovement,
-    //  and movement input is read from pm.moveInput)
 
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
         pm = GetComponent<PlayerMovement>();
 
-        //startYScale = playerObj.localScale.y;
     }
 
-    // PlayerInput (Send Messages) calls OnCrouch on EVERY script on this
-    // GameObject that has it, so this runs alongside the one in PlayerMovement.
     public void OnCrouch(InputValue value)
     {
         if (value.isPressed && pm.moveInput != Vector2.zero && pm.sprintHeld)
         {
-            // start sliding only if the player is moving
-            //if (pm.moveInput != Vector2.zero)
+
             StartSlide();
         }
-        //else
-        //{
-        //    //if (pm.sliding)
-        //        StopSlide();
-        //}
+
     }
 
     private void FixedUpdate()
@@ -63,7 +50,7 @@ public class Sliding : MonoBehaviour
     {
         pm.sliding = true;
 
-        //playerObj.localScale = new Vector3(playerObj.localScale.x, slideYScale, playerObj.localScale.z);
+
         rb.AddForce(Vector3.down * 5f, ForceMode.Impulse);
 
         slideTimer = maxSlideTime;
@@ -94,7 +81,5 @@ public class Sliding : MonoBehaviour
     private void StopSlide()
     {
         pm.sliding = false;
-
-        //playerObj.localScale = new Vector3(playerObj.localScale.x, startYScale, playerObj.localScale.z);
     }
 }
