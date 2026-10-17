@@ -1,8 +1,8 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem; 
- 
+using UnityEngine.InputSystem;
+
 
 [RequireComponent(typeof(PlayerInput))]
 public class PlayerMovement : MonoBehaviour
@@ -13,39 +13,45 @@ public class PlayerMovement : MonoBehaviour
     public float sprintSpeed;
     public float slideSpeed;
     public float wallrunSpeed;
- 
+
     private float desiredMoveSpeed;
     private float lastDesiredMoveSpeed;
- 
+
     public float speedIncreaseMultiplier;
     public float slopeIncreaseMultiplier;
- 
+
     public float groundDrag;
- 
+
+    [Header("Dashing")] // DASH
+    public float dashSpeed;
+    public float dashSpeedChangeFactor;
+    public float maxYSpeed; // set by the Dashing script while a dash is active (0 = no limit)
+
     [Header("Jumping")]
     public float jumpForce;
     public float jumpCooldown;
     public float airMultiplier;
     bool readyToJump;
- 
+
     [Header("Crouching")]
     public float crouchSpeed;
     public float crouchYScale;
     public float slideYScale;
     private float startYScale;
- 
+
     [Header("Ground Check")]
     public float playerHeight;
     public LayerMask whatIsGround;
     bool grounded;
- 
+    public bool IsGrounded => grounded; // read by WallRunning
+
     [Header("Slope Handling")]
     public float maxSlopeAngle;
     private RaycastHit slopeHit;
     private bool exitingSlope;
- 
+
     public Transform orientation;
- 
+
     [HideInInspector] public Vector2 moveInput;
     [HideInInspector] public bool jumpHeld;
     [HideInInspector] public bool sprintHeld;
@@ -56,9 +62,9 @@ public class PlayerMovement : MonoBehaviour
     public bool crouchHeld => crouchAction != null && crouchAction.IsPressed();
 
     Vector3 moveDirection;
- 
+
     Rigidbody rb;
- 
+
     public MovementState state;
     public enum MovementState
     {
@@ -67,31 +73,41 @@ public class PlayerMovement : MonoBehaviour
         crouching,
         sliding,
         wallrunning,
-        air
+        dashing,
+        air,
     }
- 
+
+    public bool dashing;
+
+
     public bool sliding;
-    public bool crouching;
+    //public bool crouching;
     public bool wallrunning;
- 
+
+    // DASH: momentum handling after a dash ends
+    private MovementState lastState;
+    private bool keepMomentum;
+    private float speedChangeFactor;
+
+
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
         rb.freezeRotation = true;
- 
+
         readyToJump = true;
- 
+
         startYScale = transform.localScale.y;
 
         playerInput = GetComponent<PlayerInput>();
         crouchAction = playerInput.actions["Crouch"];
     }
- 
+
     public void OnMove(InputValue value)
     {
         moveInput = value.Get<Vector2>();
     }
- 
+
     public void OnJump()
     {
         // when to jump (still allows holding the button to keep jumping)
@@ -105,7 +121,7 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
-    
+
 
     public void OnSprint(InputValue value)
     {
@@ -113,22 +129,22 @@ public class PlayerMovement : MonoBehaviour
             sprintHeld = !sprintHeld;
 
     }
- 
+
     public void OnCrouch(InputValue value)
     {
- 
-        if (value.isPressed && !sprintHeld)
+
+        if (value.isPressed && !sprintHeld && !grounded)
         {
             rb.AddForce(Vector3.down * 5f, ForceMode.Impulse);
         }
     }
-  
+
     private void Update()
     {
         // ground check
         grounded = Physics.Raycast(transform.position, Vector3.down, playerHeight * 0.5f + 0.2f, whatIsGround);
- 
-        
+
+
         SpeedControl();
         StateHandler();
         UpdateScale();
@@ -136,36 +152,53 @@ public class PlayerMovement : MonoBehaviour
         if (crouchHeld || moveInput == Vector2.zero)
             sprintHeld = false;
 
-        // handle drag
-        if (grounded)
+        // handle drag (no drag while dashing so it doesn't fight the dash force)
+        if (grounded && !dashing && readyToJump)
             rb.linearDamping = groundDrag;
         else
             rb.linearDamping = 0;
     }
- 
+
     private void FixedUpdate()
     {
         MovePlayer();
     }
 
+
+
     private void StateHandler()
     {
+        // Mode - Dashing
+        if (dashing)
+        {
+            state = MovementState.dashing;
+            desiredMoveSpeed = dashSpeed;
+            speedChangeFactor = dashSpeedChangeFactor;
+        }
+
+        // Mode - Wallrunning (must come BEFORE air: you are in the air while wallrunning)
+        else if (wallrunning)
+        {
+            state = MovementState.wallrunning;
+            desiredMoveSpeed = wallrunSpeed;
+        }
+
         // Mode - Air
-        if (!grounded)
+        else if (!grounded)
         {
             state = MovementState.air;
         }
 
         // Mode - Walking
-        else if (grounded)
+        else
         {
             state = MovementState.walking;
             desiredMoveSpeed = walkSpeed;
 
-           
             // Mode - Sliding
             if (sliding)
             {
+
                 state = MovementState.sliding;
 
                 if (OnSlope() && rb.linearVelocity.y < 0.1f)
@@ -181,12 +214,12 @@ public class PlayerMovement : MonoBehaviour
                 desiredMoveSpeed = crouchSpeed;
             }
 
-            // Mode - Wallrunning
-            else if (wallrunning)
-            {
-                state = MovementState.wallrunning;
-                desiredMoveSpeed = wallrunSpeed;
-            }
+            //// Mode - Wallrunning
+            //else if (wallrunning)
+            //{
+            //    state = MovementState.wallrunning;
+            //    desiredMoveSpeed = wallrunSpeed;
+            //}
             // Mode - Sprinting
             else if (sprintHeld)
             {
@@ -194,30 +227,38 @@ public class PlayerMovement : MonoBehaviour
                 desiredMoveSpeed = sprintSpeed;
             }
 
+        }
 
-        }
- 
-        // check if desiredMoveSpeed has changed drastically
-        if (Mathf.Abs(desiredMoveSpeed - lastDesiredMoveSpeed) > 4f && moveSpeed != 0)
+        // DASH: when a dash just ended, smoothly bleed off the dash speed instead of snapping
+        bool desiredMoveSpeedHasChanged = desiredMoveSpeed != lastDesiredMoveSpeed;
+        if (lastState == MovementState.dashing) keepMomentum = true;
+
+        if (desiredMoveSpeedHasChanged)
         {
+            // check if desiredMoveSpeed has changed drastically (but never lerp INTO a dash)
+            bool drasticChange = Mathf.Abs(desiredMoveSpeed - lastDesiredMoveSpeed) > 4f
+                                 && moveSpeed != 0
+                                 && state != MovementState.dashing;
+
             StopAllCoroutines();
-            StartCoroutine(SmoothlyLerpMoveSpeed());
+
+            if (keepMomentum || drasticChange)
+                StartCoroutine(SmoothlyLerpMoveSpeed());
+            else
+                moveSpeed = desiredMoveSpeed;
         }
-        else
-        {
-            moveSpeed = desiredMoveSpeed;
-        }
- 
+
         lastDesiredMoveSpeed = desiredMoveSpeed;
+        lastState = state;
     }
 
     private void UpdateScale()
     {
         float targetY = startYScale;
 
-        if (sliding) 
+        if (sliding)
             targetY = slideYScale;
-        else if (crouchHeld) 
+        else if (crouchHeld)
             targetY = crouchYScale;
 
         transform.localScale = new Vector3(transform.localScale.x, targetY, transform.localScale.z);
@@ -229,54 +270,82 @@ public class PlayerMovement : MonoBehaviour
         float time = 0;
         float difference = Mathf.Abs(desiredMoveSpeed - moveSpeed);
         float startValue = moveSpeed;
- 
+
+        // DASH: use the dash change factor when coming out of a dash
+        // (never allow 0: time would never advance and moveSpeed would be stuck forever = no WASD)
+        float boostFactor = Mathf.Max(0.1f, keepMomentum ? speedChangeFactor : speedIncreaseMultiplier);
+
         while (time < difference)
         {
             moveSpeed = Mathf.Lerp(startValue, desiredMoveSpeed, time / difference);
- 
+
             if (OnSlope())
             {
                 float slopeAngle = Vector3.Angle(Vector3.up, slopeHit.normal);
                 float slopeAngleIncrease = 1 + (slopeAngle / 90f);
- 
-                time += Time.deltaTime * speedIncreaseMultiplier * slopeIncreaseMultiplier * slopeAngleIncrease;
+
+                time += Time.deltaTime * boostFactor * slopeIncreaseMultiplier * slopeAngleIncrease;
             }
             else
-                time += Time.deltaTime * speedIncreaseMultiplier;
- 
+                time += Time.deltaTime * boostFactor;
+
             yield return null;
         }
- 
+
         moveSpeed = desiredMoveSpeed;
+        speedChangeFactor = 1f;
+        keepMomentum = false;
     }
- 
+
     private void MovePlayer()
     {
+        // DASH: the Dashing script applies its own force, so skip normal movement
+        if (state == MovementState.dashing) return;
+
         // calculate movement direction (moveInput.y = vertical, moveInput.x = horizontal)
         moveDirection = orientation.forward * moveInput.y + orientation.right * moveInput.x;
- 
+
         // on slope
         if (OnSlope() && !exitingSlope)
         {
             rb.AddForce(GetSlopeMoveDirection(moveDirection) * moveSpeed * 20f, ForceMode.Force);
- 
+
             if (rb.linearVelocity.y > 0)
                 rb.AddForce(Vector3.down * 80f, ForceMode.Force);
         }
- 
+
         // on ground
         else if (grounded)
             rb.AddForce(moveDirection.normalized * moveSpeed * 10f, ForceMode.Force);
- 
+
         // in air
         else if (!grounded)
             rb.AddForce(moveDirection.normalized * moveSpeed * 10f * airMultiplier, ForceMode.Force);
- 
-        // turn gravity off while on slope
-        rb.useGravity = !OnSlope();
+
+        //// turn gravity off while on slope
+        //rb.useGravity = !OnSlope();
+
+        //// (not while wallrunning: WallRunning controls gravity then, otherwise the two scripts fight over it)
+        //if (!wallrunning)
+        //    rb.useGravity = !OnSlope();
     }
- 
+
     private void SpeedControl()
+    {
+        if (dashing)
+        {
+            // DASH: don't clamp horizontal speed while dashing (the dash force sets the speed),
+            // only keep the vertical limit
+            if (maxYSpeed != 0 && rb.linearVelocity.y > maxYSpeed)
+                rb.linearVelocity = new Vector3(rb.linearVelocity.x, maxYSpeed, rb.linearVelocity.z);
+        }
+        else
+        {
+            ClampMoveSpeed();
+        }
+    }
+
+    private void ClampMoveSpeed()
     {
         // limiting speed on slope
         if (OnSlope() && !exitingSlope)
@@ -284,12 +353,12 @@ public class PlayerMovement : MonoBehaviour
             if (rb.linearVelocity.magnitude > moveSpeed)
                 rb.linearVelocity = rb.linearVelocity.normalized * moveSpeed;
         }
- 
+
         // limiting speed on ground or in air
         else
         {
             Vector3 flatVel = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
- 
+
             // limit velocity if needed
             if (flatVel.magnitude > moveSpeed)
             {
@@ -297,35 +366,40 @@ public class PlayerMovement : MonoBehaviour
                 rb.linearVelocity = new Vector3(limitedVel.x, rb.linearVelocity.y, limitedVel.z);
             }
         }
+
+        // DASH: limit y velocity (only active while maxYSpeed is set by a dash)
+        if (maxYSpeed != 0 && rb.linearVelocity.y > maxYSpeed)
+            rb.linearVelocity = new Vector3(rb.linearVelocity.x, maxYSpeed, rb.linearVelocity.z);
     }
- 
+
     private void Jump()
     {
         exitingSlope = true;
- 
+
         // reset y velocity
         rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
- 
+
         rb.AddForce(transform.up * jumpForce, ForceMode.Impulse);
     }
     private void ResetJump()
     {
         readyToJump = true;
- 
+
         exitingSlope = false;
     }
- 
+
     public bool OnSlope()
     {
-        if (Physics.Raycast(transform.position, Vector3.down, out slopeHit, playerHeight * 0.5f + 0.3f))
+        if (Physics.Raycast(transform.position, Vector3.down, out slopeHit, playerHeight * 0.5f + 0.3f,
+                        whatIsGround, QueryTriggerInteraction.Ignore))
         {
             float angle = Vector3.Angle(Vector3.up, slopeHit.normal);
-            return angle < maxSlopeAngle && angle != 0;
+            return grounded && angle < maxSlopeAngle && angle != 0;
         }
- 
+
         return false;
     }
- 
+
     public Vector3 GetSlopeMoveDirection(Vector3 direction)
     {
         return Vector3.ProjectOnPlane(direction, slopeHit.normal).normalized;

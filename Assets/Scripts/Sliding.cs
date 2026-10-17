@@ -1,7 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem; // NEW
+using UnityEngine.InputSystem; 
 
 public class Sliding : MonoBehaviour
 {
@@ -10,6 +10,7 @@ public class Sliding : MonoBehaviour
     public Transform playerObj;
     private Rigidbody rb;
     private PlayerMovement pm;
+    Animator animator;
 
     [Header("Sliding")]
     public float maxSlideTime;
@@ -21,6 +22,7 @@ public class Sliding : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         pm = GetComponent<PlayerMovement>();
+        animator = GetComponent<Animator>();
 
     }
 
@@ -49,6 +51,7 @@ public class Sliding : MonoBehaviour
     private void StartSlide()
     {
         pm.sliding = true;
+        animator.SetBool("Slide", true);
 
 
         rb.AddForce(Vector3.down * 5f, ForceMode.Impulse);
@@ -81,5 +84,8 @@ public class Sliding : MonoBehaviour
     private void StopSlide()
     {
         pm.sliding = false;
+
+        animator.SetBool("Slide", false);
+        
     }
 }
