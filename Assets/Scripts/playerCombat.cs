@@ -71,7 +71,7 @@ public class playerCombat : MonoBehaviour
             {
                 other.GetComponent<EnemyAI>().currentState = EnemyAI.State.Stuned;
                 //Debug.Log("Enemy is slide stunned!");
-                
+                pm.sliding = false;
                
             }
 

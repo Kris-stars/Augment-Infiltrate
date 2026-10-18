@@ -71,6 +71,7 @@ public class Dashing : MonoBehaviour
 
         delayedForceToApply = forceToApply;
         Invoke(nameof(DelayedDashForce), 0.025f);
+
         Invoke(nameof(ResetDash), dashDuration);
     }
 
@@ -80,6 +81,7 @@ public class Dashing : MonoBehaviour
             rb.linearVelocity = Vector3.zero;
 
         rb.AddForce(delayedForceToApply, ForceMode.Impulse);
+        
     }
 
     private void ResetDash()

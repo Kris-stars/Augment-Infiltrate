@@ -31,6 +31,7 @@ public class PlayerMovement : MonoBehaviour
     public float jumpForce;
     public float jumpCooldown;
     public float airMultiplier;
+    public bool wallJump;
     bool readyToJump;
 
     [Header("Crouching")]
@@ -82,7 +83,7 @@ public class PlayerMovement : MonoBehaviour
 
     public bool sliding;
     //public bool crouching;
-    public bool wallrunning;
+    public bool wallRunning = false;
 
     // DASH: momentum handling after a dash ends
     private MovementState lastState;
@@ -118,6 +119,10 @@ public class PlayerMovement : MonoBehaviour
             Jump();
 
             Invoke(nameof(ResetJump), jumpCooldown);
+        }
+        if (wallRunning)
+        {
+            wallJump = true;
         }
     }
 
@@ -168,29 +173,12 @@ public class PlayerMovement : MonoBehaviour
 
     private void StateHandler()
     {
-        // Mode - Dashing
-        if (dashing)
-        {
-            state = MovementState.dashing;
-            desiredMoveSpeed = dashSpeed;
-            speedChangeFactor = dashSpeedChangeFactor;
-        }
 
-        // Mode - Wallrunning (must come BEFORE air: you are in the air while wallrunning)
-        else if (wallrunning)
-        {
-            state = MovementState.wallrunning;
-            desiredMoveSpeed = wallrunSpeed;
-        }
 
-        // Mode - Air
-        else if (!grounded)
-        {
-            state = MovementState.air;
-        }
 
-        // Mode - Walking
-        else
+
+
+        if (grounded)
         {
             state = MovementState.walking;
             desiredMoveSpeed = walkSpeed;
@@ -214,20 +202,30 @@ public class PlayerMovement : MonoBehaviour
                 desiredMoveSpeed = crouchSpeed;
             }
 
-            //// Mode - Wallrunning
-            //else if (wallrunning)
-            //{
-            //    state = MovementState.wallrunning;
-            //    desiredMoveSpeed = wallrunSpeed;
-            //}
             // Mode - Sprinting
             else if (sprintHeld)
             {
                 state = MovementState.sprinting;
                 desiredMoveSpeed = sprintSpeed;
             }
-
         }
+
+        // Mode - Dashing
+        if (dashing)
+        {
+            state = MovementState.dashing;
+            desiredMoveSpeed = dashSpeed;
+            speedChangeFactor = dashSpeedChangeFactor;
+        }
+
+        // Mode - Air
+        if (wallRunning)
+        {
+            state = MovementState.wallrunning;
+            desiredMoveSpeed = wallrunSpeed;
+        }
+        if (!grounded) { state = MovementState.air; }
+
 
         // DASH: when a dash just ended, smoothly bleed off the dash speed instead of snapping
         bool desiredMoveSpeedHasChanged = desiredMoveSpeed != lastDesiredMoveSpeed;

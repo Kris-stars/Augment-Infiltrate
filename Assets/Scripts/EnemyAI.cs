@@ -1,178 +1,4 @@
-//using UnityEngine;
 
-//public class EnemyAI : MonoBehaviour
-//{
-//    public enum State { 
-
-//        Patrol, 
-//        Chase, 
-//        Attack,
-//        Stuned
-//    }
-//    public State currentState = State.Patrol;
-
-//    [Header("References")]
-//    public Transform[] patrolPoints;
-//    public Transform player;
-
-//    [Header("Settings")]
-//    public float patrolSpeed = 2f;
-//    public float chaseSpeed = 4f;
-//    public float chaseDistance = 8f;
-//    public float attackDistance = 1.5f;
-//    public float attackCooldown = 3f;
-//    public float stunCooldown = 5f;
-
-//    public bool attacking = false;
-//    private int patrolIndex = 0;
-//    private float attackTimer = 0f;
-//    private float stunTimer = 0f;
-
-//    Rigidbody rb;
-//    LayerMask layerMask;
-
-//    MeshRenderer meshRenderer;
-
-//    private void Start()
-//    {
-//        rb = GetComponent<Rigidbody>();
-//        rb.freezeRotation = true;
-//        layerMask = LayerMask.GetMask("Block");
-//        meshRenderer = rb.GetComponent<MeshRenderer>();
-//    }
-
-
-//        void Update()
-//    {
-//        switch (currentState)
-//        {
-//            case State.Patrol:
-//                Patrol();
-//                break;
-
-//            case State.Chase:
-//                Chase();
-//                break;
-
-//            case State.Attack:
-//                Attack();
-//                break;
-//            case State.Stuned:
-//                Stuned();
-//                break;
-//        }
-
-//        attackTimer -= Time.deltaTime;
-//        stunTimer -= Time.deltaTime;
-//    }
-
-//    void FixedUpdate()
-//    {
-//        if (currentState == State.Chase || currentState == State.Attack)
-//        {
-//            RaycastHit hit;
-//            // Does the ray intersect any objects excluding the player layer
-//            if (Physics.Raycast(transform.position, transform.TransformDirection(Vector3.forward), out hit, Mathf.Infinity, layerMask))
-
-//            {
-//                Debug.DrawRay(transform.position, transform.TransformDirection(Vector3.forward) * hit.distance, Color.yellow);
-//                if (hit.collider.CompareTag("Block") && currentState == State.Attack)
-//                {
-//                    Debug.Log("blocked");
-//                }
-//                else
-//                {
-//                    Debug.Log("hit");
-
-//                }
-
-//            }
-//            else
-//            {
-//                Debug.DrawRay(transform.position, transform.TransformDirection(Vector3.forward) * 1000, Color.white);
-
-//            }
-//        }
-
-//    }
-//    void Patrol()
-//    {
-
-//        Transform point = patrolPoints[patrolIndex];
-//        MoveTowards(point.position, patrolSpeed);
-
-//        if (Vector3.Distance(transform.position, point.position) < 0.3f)
-//            patrolIndex = (patrolIndex + 1) % patrolPoints.Length;
-
-//        if (Vector3.Distance(transform.position, player.position) < chaseDistance)
-//            currentState = State.Chase;
-//    }
-
-//    void Chase()
-//    {
-//        meshRenderer.material.color = Color.black;
-//        //Debug.Log("Enemy is chasing the player!");
-//        MoveTowards(player.position, chaseSpeed);
-
-//        float dist = Vector3.Distance(transform.position, player.position);
-
-//        if (dist > chaseDistance + 2f)
-//            currentState = State.Patrol;
-
-//        if (dist < attackDistance)
-//            currentState = State.Attack;
-//    }
-
-//    void Attack()
-//    {
-
-//        transform.LookAt(player);
-//        float dist = Vector3.Distance(transform.position, player.position);
-
-//        if (dist > attackDistance)
-//        {
-//            currentState = State.Chase;
-//            return;
-//        }
-
-//        if (attackTimer <= 0f)
-//        {
-//            meshRenderer.material.color = Color.red;
-//            attacking = true;
-//            Debug.Log("Enemy attacked the player!");
-//            attackTimer = attackCooldown;
-//            attacking = false;
-//            meshRenderer.material.color = Color.blue;
-//        }
-//    }
-//    void Stuned()
-//    {
-//        Debug.Log("Enemy is stunned!");
-//        if (stunTimer <= 0f)
-//        {
-//            Debug.Log("Enemy recovered from stun!");
-//            stunTimer = stunCooldown;
-//            currentState = State.Patrol;
-//        }
-
-//    }
-
-//    void MoveTowards(Vector3 target, float speed)
-//    {
-//        Vector3 dir = (target - transform.position).normalized;
-//        transform.position += dir * speed * Time.deltaTime;
-//        transform.LookAt(target);
-//    }
-
-//    void OnDrawGizmosSelected()
-//    {
-//        //Gizmos.color = Color.yellow;
-//        Gizmos.DrawWireSphere(transform.position, chaseDistance);
-
-//        //Gizmos.color = Color.red;
-//        Gizmos.DrawWireSphere(transform.position, attackDistance);
-//    }
-//}
 using UnityEngine;
 
 public class EnemyAI : MonoBehaviour
@@ -210,6 +36,15 @@ public class EnemyAI : MonoBehaviour
     LayerMask layerMask;
     MeshRenderer meshRenderer;
 
+    [Header("Shooting")]
+    public bool attack;                 // true = melee, false = shooter
+    public GameObject bulletPrefab;
+    public Transform firePoint;
+    public float shootDistance = 12f;   // how close the player must be to start shooting
+    public float fireRate = 2f;         // seconds between shots
+    public float bulletSpeed = 20f;
+    private float bulletTimer = 0f;
+
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
@@ -229,7 +64,15 @@ public class EnemyAI : MonoBehaviour
                 Chase();
                 break;
             case State.Attack:
-                Attack();
+                //if (attack)
+                //{
+                //    Attack();
+                //}
+                //if (!attack)
+                //{
+                    Shoot();
+                //}
+                
                 break;
             case State.Stuned:
                 Stuned();
@@ -263,7 +106,7 @@ public class EnemyAI : MonoBehaviour
         }
     }
 
-    void EnterStun()
+    public void EnterStun()
     {
         windingUp = false;
         attacking = false;
@@ -287,6 +130,17 @@ public class EnemyAI : MonoBehaviour
             currentState = State.Chase;
     }
 
+    //void Shoot()
+    //{
+    //    bulletTimer -= Time.deltaTime;
+    //    if (bulletTimer <= 0f)
+    //    {
+    //        GameObject bullet = Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
+    //        Rigidbody bulletRb = bullet.GetComponent<Rigidbody>();
+    //        bulletRb.AddForce(firePoint.forward * 10f, ForceMode.Impulse);
+    //        bulletTimer = 5f; // Reset the timer
+    //    }
+    //}
     void Chase()
     {
         meshRenderer.material.color = Color.black;
@@ -297,10 +151,63 @@ public class EnemyAI : MonoBehaviour
         if (dist > chaseDistance + 2f)
             currentState = State.Patrol;
 
-        if (dist < attackDistance)
+        float range = attack ? attackDistance : shootDistance;
+        if (dist < range)
             currentState = State.Attack;
     }
 
+    //void Chase()
+    //{
+    //    meshRenderer.material.color = Color.black;
+    //    MoveTowards(player.position, chaseSpeed);
+
+    //    float dist = Vector3.Distance(transform.position, player.position);
+
+    //    if (dist > chaseDistance + 2f)
+    //        currentState = State.Patrol;
+
+    //    if (dist < attackDistance)
+    //        currentState = State.Attack;
+    //}
+    void Shoot()
+    {
+        float dist = Vector3.Distance(transform.position, player.position);
+
+        // player left range: go back to chasing
+        if (dist > shootDistance)
+        {
+            currentState = State.Chase;
+            return;
+        }
+
+        // turn to face the player (flat, so the enemy doesn't tilt)
+        Vector3 lookPos = new Vector3(player.position.x, transform.position.y, player.position.z);
+        transform.LookAt(lookPos);
+
+        bulletTimer -= Time.deltaTime;
+        if (bulletTimer <= 0f)
+        {
+            // aim straight at the player from the gun
+            Vector3 dir = (player.position - firePoint.position).normalized;
+
+            GameObject bullet = Instantiate(bulletPrefab, firePoint.position, Quaternion.LookRotation(dir));
+            Rigidbody bulletRb = bullet.GetComponent<Rigidbody>();
+           
+
+            if (bulletRb != null)
+            {
+                bulletRb.useGravity = false;  // fly straight
+                bulletRb.linearVelocity = dir * bulletSpeed;
+            }
+            else
+            {
+                Debug.LogWarning("Bullet prefab has no Rigidbody!");
+            }
+
+            Destroy(bullet, 5f);              // clean up missed bullets
+            bulletTimer = fireRate;
+        }
+    }
     void Attack()
     {
         transform.LookAt(player);
