@@ -1300,7 +1300,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 344513447}
-  m_Layer: 7
+  m_Layer: 0
   m_Name: CamPos
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -4239,7 +4239,7 @@ GameObject:
   - component: {fileID: 1809768642}
   - component: {fileID: 1809768641}
   - component: {fileID: 1809768640}
-  m_Layer: 8
+  m_Layer: 0
   m_Name: PlayerObj
   m_TagString: Player
   m_Icon: {fileID: 0}

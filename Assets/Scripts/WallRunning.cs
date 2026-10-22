@@ -329,7 +329,7 @@ public class WallRunning: MonoBehaviour
         Debug.DrawRay(transform.position, orientation.right * wallCheckDistance, wallRight ? Color.green : Color.red);
         Debug.DrawRay(transform.position, -orientation.right * wallCheckDistance, wallLeft ? Color.green : Color.red);
 
-        Debug.Log("Wall Left: " + wallLeft + ", Wall Right: " + wallRight);
+        Debug.Log("Wall Left: " + wallLeft + "Hit: "  + leftWallhit.transform.gameObject.name + ", Wall Right: " + wallRight + rightWallhit.transform.gameObject.name);
     }
 
     private bool AboveGround()
