@@ -9,6 +9,7 @@ TagManager:
   - Enemy
   - Attack
   - Slide
+  - Wall
   layers:
   - Default
   - TransparentFX
@@ -16,7 +17,7 @@ TagManager:
   - Block
   - Water
   - UI
-  - 
+  - Wall
   - whatIsGround
   - whatIsWall
   - 

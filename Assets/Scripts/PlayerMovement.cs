@@ -62,6 +62,8 @@ public class PlayerMovement : MonoBehaviour
     InputAction crouchAction;
     public bool crouchHeld => crouchAction != null && crouchAction.IsPressed();
 
+    PlayerDiscThrower discThrower;
+
     Vector3 moveDirection;
 
     Rigidbody rb;
@@ -102,6 +104,9 @@ public class PlayerMovement : MonoBehaviour
 
         playerInput = GetComponent<PlayerInput>();
         crouchAction = playerInput.actions["Crouch"];
+
+        discThrower = GetComponent<PlayerDiscThrower>();
+
     }
 
     public void OnMove(InputValue value)
@@ -144,6 +149,21 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    public void OnDisc()
+    {
+        if (discThrower == null)
+            return;
+
+        if (discThrower.IsDiscHeld())
+        {
+            discThrower.ThrowDisc();
+        }
+        else
+        {
+            discThrower.RecallDisc();
+        }
+    }
+
     private void Update()
     {
         // ground check
@@ -162,6 +182,19 @@ public class PlayerMovement : MonoBehaviour
             rb.linearDamping = groundDrag;
         else
             rb.linearDamping = 0;
+
+
+        // Update the direction the player is facing.
+        if (orientation != null && moveInput != Vector2.zero)
+        {
+            Vector3 direction =
+                orientation.forward * moveInput.y +
+                orientation.right * moveInput.x;
+
+            direction.y = 0f;
+
+            discThrower.SetFacingDirection(direction);
+        }
     }
 
     private void FixedUpdate()
