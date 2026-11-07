@@ -27,6 +27,8 @@ public class PlayerMovement : MonoBehaviour
     public float dashSpeedChangeFactor;
     public float maxYSpeed; // set by the Dashing script while a dash is active (0 = no limit)
 
+    public bool activeGrapple = false;
+
     [Header("Jumping")]
     public float jumpForce;
     public float jumpCooldown;
@@ -184,17 +186,7 @@ public class PlayerMovement : MonoBehaviour
             rb.linearDamping = 0;
 
 
-        // Update the direction the player is facing.
-        if (orientation != null && moveInput != Vector2.zero)
-        {
-            Vector3 direction =
-                orientation.forward * moveInput.y +
-                orientation.right * moveInput.x;
-
-            direction.y = 0f;
-
-            discThrower.SetFacingDirection(direction);
-        }
+    
     }
 
     private void FixedUpdate()
@@ -207,7 +199,8 @@ public class PlayerMovement : MonoBehaviour
     private void StateHandler()
     {
 
-
+        if (activeGrapple)
+            return;
 
 
 
@@ -330,6 +323,8 @@ public class PlayerMovement : MonoBehaviour
 
     private void MovePlayer()
     {
+        if (activeGrapple)
+            return;
         // DASH: the Dashing script applies its own force, so skip normal movement
         if (state == MovementState.dashing) return;
 
@@ -363,6 +358,8 @@ public class PlayerMovement : MonoBehaviour
 
     private void SpeedControl()
     {
+        if (activeGrapple)
+            return;
         if (dashing)
         {
             // DASH: don't clamp horizontal speed while dashing (the dash force sets the speed),

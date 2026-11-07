@@ -326,10 +326,6 @@ public class WallRunning: MonoBehaviour
         wallRight = Physics.Raycast(transform.position, orientation.right, out rightWallhit, wallCheckDistance, whatIsWall);
         wallLeft = Physics.Raycast(transform.position, -orientation.right, out leftWallhit, wallCheckDistance, whatIsWall);
 
-        Debug.DrawRay(transform.position, orientation.right * wallCheckDistance, wallRight ? Color.green : Color.red);
-        Debug.DrawRay(transform.position, -orientation.right * wallCheckDistance, wallLeft ? Color.green : Color.red);
-
-        Debug.Log("Wall Left: " + wallLeft + "Hit: "  + leftWallhit.transform.gameObject.name + ", Wall Right: " + wallRight + rightWallhit.transform.gameObject.name);
     }
 
     private bool AboveGround()

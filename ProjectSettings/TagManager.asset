@@ -17,11 +17,11 @@ TagManager:
   - Block
   - Water
   - UI
-  - Wall
+  - Disc
   - whatIsGround
   - whatIsWall
-  - 
-  - 
+  - Enemy
+  - DiscDetector
   - 
   - 
   - 

@@ -15,7 +15,7 @@ public class PlayerDiscThrower : MonoBehaviour
 
     private DiscController disc;
 
-    private Vector3 facingDirection = Vector3.forward;
+    
 
     private void Start()
     {
@@ -34,15 +34,6 @@ public class PlayerDiscThrower : MonoBehaviour
         disc.SetHeld();
     }
 
-    public void SetFacingDirection(Vector3 direction)
-    {
-        direction.y = 0f;
-
-        if (direction.sqrMagnitude > 0.001f)
-        {
-            facingDirection = direction.normalized;
-        }
-    }
 
     public void ThrowDisc()
     {
@@ -60,7 +51,10 @@ public class PlayerDiscThrower : MonoBehaviour
 
     public void RecallDisc()
     {
-        if (disc == null || !disc.IsStuck)
+        if (disc == null)
+            return;
+
+        if (disc.IsHeld || disc.currentState == DiscController.DiscState.Returning)
             return;
 
         if (IsLookingAtDisc())
@@ -75,11 +69,14 @@ public class PlayerDiscThrower : MonoBehaviour
 
     private bool IsLookingAtDisc()
     {
+        if (disc == null || playerCamera == null)
+            return false;
+
         Vector3 directionToDisc =
-            (disc.transform.position - transform.position).normalized;
+            (disc.transform.position - playerCamera.position).normalized;
 
         float angle = Vector3.Angle(
-            facingDirection,
+            playerCamera.forward,
             directionToDisc
         );
 

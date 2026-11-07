@@ -44,6 +44,7 @@ public class EnemyAI : MonoBehaviour
     public float fireRate = 2f;         // seconds between shots
     public float bulletSpeed = 20f;
     private float bulletTimer = 0f;
+    public float minimumShootDistance = 5f;
 
     private void Start()
     {
@@ -64,15 +65,15 @@ public class EnemyAI : MonoBehaviour
                 Chase();
                 break;
             case State.Attack:
-                //if (attack)
-                //{
-                //    Attack();
-                //}
-                //if (!attack)
-                //{
+                if (attack)
+                {
+                    Attack();
+                }
+                else
+                {
                     Shoot();
-                //}
-                
+                }
+
                 break;
             case State.Stuned:
                 Stuned();
@@ -151,7 +152,16 @@ public class EnemyAI : MonoBehaviour
         if (dist > chaseDistance + 2f)
             currentState = State.Patrol;
 
-        float range = attack ? attackDistance : shootDistance;
+        float range;
+
+        if (attack)
+        {
+            range = attackDistance;
+        }
+        else
+        {
+            range = shootDistance;
+        }
         if (dist < range)
             currentState = State.Attack;
     }
@@ -171,13 +181,28 @@ public class EnemyAI : MonoBehaviour
     //}
     void Shoot()
     {
-        float dist = Vector3.Distance(transform.position, player.position);
+        float distance = Vector3.Distance(transform.position, player.position);
 
         // player left range: go back to chasing
-        if (dist > shootDistance)
+        if (distance > shootDistance)
         {
             currentState = State.Chase;
             return;
+
+        }
+        float minimumDistance = minimumShootDistance;
+
+        if (distance < minimumDistance)
+        {
+            Vector3 awayDirection =
+                transform.position - player.position;
+
+            awayDirection.y = 0f;
+
+            awayDirection.Normalize();
+
+            transform.position +=
+                awayDirection * chaseSpeed * Time.deltaTime;
         }
 
         // turn to face the player (flat, so the enemy doesn't tilt)

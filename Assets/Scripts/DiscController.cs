@@ -16,12 +16,15 @@ public class DiscController : MonoBehaviour
 
     [Header("Return Settings")]
     public float returnSpeed = 10f;
+    public float returnArcHeight = 3f;
+    public float minimumReturnTime = 0.25f;
 
     [Header("Enemy Pull")]
     public float pullForce = 3f;
 
     private Rigidbody rb;
     private Collider discCollider;
+    private Renderer[] discRenderers;
 
     private Transform player;
     private Transform throwOrigin;
@@ -35,6 +38,8 @@ public class DiscController : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         discCollider = GetComponent<Collider>();
+
+        discRenderers = GetComponentsInChildren<Renderer>(true);
     }
 
     public void Initialise(Transform playerTransform,
@@ -52,6 +57,14 @@ public class DiscController : MonoBehaviour
             Physics.IgnoreCollision(discCollider, playerCollider);
         }
     }
+    //disc can be seen when it is flying or stuck, but not when it is held or returning
+    private void SetDiscVisible(bool visible)
+    {
+        foreach (Renderer discRenderer in discRenderers)
+        {
+            discRenderer.enabled = visible;
+        }
+    }
 
     // Attach disc to player.
     public void SetHeld()
@@ -59,7 +72,7 @@ public class DiscController : MonoBehaviour
         currentState = DiscState.Held;
 
         rb.linearVelocity = Vector3.zero;
-        rb.isKinematic = true;
+        rb.angularVelocity = Vector3.zero;
 
         discCollider.enabled = false;
 
@@ -67,6 +80,7 @@ public class DiscController : MonoBehaviour
 
         transform.localPosition = Vector3.zero;
         transform.localRotation = Quaternion.identity;
+        SetDiscVisible(false);
     }
 
     // Throw disc.
@@ -80,6 +94,7 @@ public class DiscController : MonoBehaviour
         rb.linearVelocity = direction.normalized * speed;
 
         discCollider.enabled = true;
+        SetDiscVisible(true);
     }
 
     // Detect wall and enemy collisions.
@@ -105,7 +120,15 @@ public class DiscController : MonoBehaviour
 
         if (hitObject.CompareTag("Enemy"))
         {
+            
             stuckEnemy = hitObject.GetComponentInParent<Rigidbody>();
+            EnemyAI enemyAI = hitObject.GetComponentInParent<EnemyAI>();
+
+            if (enemyAI != null)
+            {
+                enemyAI.EnterStun();
+            }
+
 
             // DAMAGE CODE - IMPLEMENT YOUR OWN DAMAGE HERE.
 
@@ -131,19 +154,37 @@ public class DiscController : MonoBehaviour
     // Recall disc.
     public void Recall()
     {
-        if (currentState != DiscState.Stuck)
+        if (currentState == DiscState.Held ||
+    currentState == DiscState.Returning)
             return;
 
-        // Pull enemy slightly towards player.
-        if (stuckEnemy != null && !stuckEnemy.isKinematic)
+        if (stuckEnemy != null)
         {
-            Vector3 pullDirection =
-                (player.position - stuckEnemy.position).normalized;
+            EnemyAI enemyAI = stuckEnemy.GetComponent<EnemyAI>();
 
-            stuckEnemy.AddForce(
-                pullDirection * pullForce,
-                ForceMode.Impulse
-            );
+            if (enemyAI == null)
+            {
+                enemyAI = stuckEnemy.GetComponentInChildren<EnemyAI>();
+            }
+
+            if (enemyAI != null)
+            {
+                enemyAI.EnterStun();
+            }
+
+            //if (!stuckEnemy.isKinematic)
+            //{
+                Vector3 pullDirection =
+                    (player.position - stuckEnemy.position).normalized;
+
+                stuckEnemy.linearVelocity = Vector3.zero;
+
+                stuckEnemy.AddForce(
+                    pullDirection * pullForce,
+                    ForceMode.VelocityChange
+                );
+
+            //}
         }
 
         StartCoroutine(ReturnToPlayer());
@@ -157,15 +198,24 @@ public class DiscController : MonoBehaviour
         transform.SetParent(null);
 
         rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
         rb.isKinematic = true;
 
         discCollider.enabled = false;
 
-        Vector3 startOffset = transform.position - throwOrigin.position;
+        // 1. Remember where the disc started returning.
+        Vector3 startPosition = transform.position;
 
-        float distance = startOffset.magnitude;
+        // 2. Calculate how long the return should take.
+        float distance = Vector3.Distance(
+            startPosition,
+            throwOrigin.position
+        );
 
-        float duration = Mathf.Max(distance / returnSpeed, 0.1f);
+        float duration = Mathf.Max(
+            distance / returnSpeed,
+            minimumReturnTime
+        );
 
         float elapsedTime = 0f;
 
@@ -175,23 +225,51 @@ public class DiscController : MonoBehaviour
 
             float t = Mathf.Clamp01(elapsedTime / duration);
 
-            // Smooth the return movement.
-            t = Mathf.SmoothStep(0f, 1f, t);
+            // 3. Find the current position of the player's hand.
+            Vector3 endPosition = throwOrigin.position;
 
-            Vector3 offset = Vector3.Slerp(
-                startOffset,
-                Vector3.zero,
+            // 4. Create a point above the middle of the path.
+            Vector3 controlPoint =
+                (startPosition + endPosition) * 0.5f
+                + Vector3.up * returnArcHeight;
+
+            // 5. Calculate the curved return position.
+            Vector3 firstHalf = Vector3.Lerp(
+                startPosition,
+                controlPoint,
                 t
             );
 
-            transform.position = throwOrigin.position + offset;
+            Vector3 secondHalf = Vector3.Lerp(
+                controlPoint,
+                endPosition,
+                t
+            );
+
+            transform.position = Vector3.Lerp(
+                firstHalf,
+                secondHalf,
+                t
+            );
 
             yield return null;
         }
 
-        // Catch the disc.
+        // 6. Catch the disc.
         SetHeld();
 
         stuckEnemy = null;
+    }
+    private void OnTriggerEnter(Collider other)
+    {
+        if (currentState != DiscState.Flying)
+            return;
+
+        EnemyAI enemy = other.GetComponentInParent<EnemyAI>();
+
+        if (enemy == null)
+            return;
+
+        StickToObject(enemy.gameObject);
     }
 }
