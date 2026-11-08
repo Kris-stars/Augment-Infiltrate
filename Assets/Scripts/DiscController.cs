@@ -203,10 +203,10 @@ public class DiscController : MonoBehaviour
 
         discCollider.enabled = false;
 
-        // 1. Remember where the disc started returning.
+        //Remember where the disc started returning.
         Vector3 startPosition = transform.position;
 
-        // 2. Calculate how long the return should take.
+        //Calculate how long the return should take.
         float distance = Vector3.Distance(
             startPosition,
             throwOrigin.position
@@ -225,37 +225,16 @@ public class DiscController : MonoBehaviour
 
             float t = Mathf.Clamp01(elapsedTime / duration);
 
-            // 3. Find the current position of the player's hand.
-            Vector3 endPosition = throwOrigin.position;
-
-            // 4. Create a point above the middle of the path.
-            Vector3 controlPoint =
-                (startPosition + endPosition) * 0.5f
-                + Vector3.up * returnArcHeight;
-
-            // 5. Calculate the curved return position.
-            Vector3 firstHalf = Vector3.Lerp(
+            transform.position = Vector3.Slerp(
                 startPosition,
-                controlPoint,
-                t
-            );
-
-            Vector3 secondHalf = Vector3.Lerp(
-                controlPoint,
-                endPosition,
-                t
-            );
-
-            transform.position = Vector3.Lerp(
-                firstHalf,
-                secondHalf,
+                throwOrigin.position,
                 t
             );
 
             yield return null;
         }
 
-        // 6. Catch the disc.
+        // Catch the disc.
         SetHeld();
 
         stuckEnemy = null;

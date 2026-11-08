@@ -169,7 +169,17 @@ public class PlayerMovement : MonoBehaviour
     private void Update()
     {
         // ground check
-        grounded = Physics.Raycast(transform.position, Vector3.down, playerHeight * 0.5f + 0.2f, whatIsGround);
+        grounded = Physics.Raycast(
+    transform.position + Vector3.up * 0.2f,
+    Vector3.down,
+    playerHeight * 0.5f + 0.2f,
+    whatIsGround
+);
+        Debug.DrawRay(
+     (transform.position),
+      Vector3.down * (playerHeight * 0.5f + 0.2f),
+     grounded ? Color.green : Color.red
+ );
 
 
         SpeedControl();
@@ -180,10 +190,19 @@ public class PlayerMovement : MonoBehaviour
             sprintHeld = false;
 
         // handle drag (no drag while dashing so it doesn't fight the dash force)
-        if (grounded && !dashing && readyToJump)
+        if (activeGrapple)
+        {
+            // No drag while grappling.
+            rb.linearDamping = 0f;
+        }
+        else if (state == MovementState.walking || state == MovementState.sprinting)
+        {
             rb.linearDamping = groundDrag;
+        }
         else
+        {
             rb.linearDamping = 0;
+        }
 
 
     
@@ -245,12 +264,15 @@ public class PlayerMovement : MonoBehaviour
         }
 
         // Mode - Air
-        if (wallRunning)
+        else if (wallRunning)
         {
             state = MovementState.wallrunning;
             desiredMoveSpeed = wallrunSpeed;
         }
-        if (!grounded) { state = MovementState.air; }
+        else if (!grounded && !dashing)
+        {
+            state = MovementState.air;
+        }
 
 
         // DASH: when a dash just ended, smoothly bleed off the dash speed instead of snapping

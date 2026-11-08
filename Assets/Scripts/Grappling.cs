@@ -30,6 +30,8 @@ public class Grappling : MonoBehaviour
     private bool grappling;
     private bool launched;
     private float launchTime;
+    private bool hasLeftGround = false;
+
 
     private void Start()
     {
@@ -66,7 +68,7 @@ public class Grappling : MonoBehaviour
 
         if (cam == null)
         {
-            Debug.LogWarning("Grapple camera is missing!");
+           
             return;
         }
 
@@ -83,7 +85,7 @@ public class Grappling : MonoBehaviour
 
         if (!foundPoint)
         {
-            Debug.Log("No grappleable surface found.");
+           
             return;
         }
 
@@ -162,29 +164,29 @@ public class Grappling : MonoBehaviour
         return velocityXZ + Vector3.up * velocityY;
     }
 
-    private void OnCollisionEnter(Collision collision)
-    {
-        //if (!grappling || !launched)
-        //    return;
+    //private void OnCollisionEnter(Collision collision)
+    //{
+    //    //if (!grappling || !launched)
+    //    //    return;
 
-        //// Ignore collisions for the first 0.5 seconds.
-        //if (Time.time - launchTime < 0.5f)
-        //    return;
+    //    //// Ignore collisions for the first 0.5 seconds.
+    //    //if (Time.time - launchTime < 0.5f)
+    //    //    return;
 
-        //// Only stop if we land on a surface below us.
-        //foreach (ContactPoint contact in collision.contacts)
-        //{
-        //    if (contact.normal.y > 0.5f)
-        //    {
-        //        StopGrapple();
-        //        return;
-        //    }
-        //}
-    }
+    //    //// Only stop if we land on a surface below us.
+    //    //foreach (ContactPoint contact in collision.contacts)
+    //    //{
+    //    //    if (contact.normal.y > 0.5f)
+    //    //    {
+    //    //        StopGrapple();
+    //    //        return;
+    //    //    }
+    //    //}
+    //}
 
     public void StopGrapple()
     {
-        Debug.Log("STOP GRAPPLE WAS CALLED!");
+        
         if (!grappling)
             return;
 
@@ -197,7 +199,7 @@ public class Grappling : MonoBehaviour
 
         grapplingCdTimer = grapplingCd;
 
-        Debug.Log("Grapple finished!");
+       
     }
 
     public bool IsGrappling()
