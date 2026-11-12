@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using TMPro;
 
 
 [RequireComponent(typeof(PlayerInput))]
@@ -52,6 +53,9 @@ public class PlayerMovement : MonoBehaviour
     public float maxSlopeAngle;
     private RaycastHit slopeHit;
     private bool exitingSlope;
+
+    [Header("Speed Display")]
+    public TextMeshProUGUI speedText;
 
     public Transform orientation;
 
@@ -174,12 +178,12 @@ public class PlayerMovement : MonoBehaviour
     Vector3.down,
     playerHeight * 0.5f + 0.2f,
     whatIsGround
-);
+    );
         Debug.DrawRay(
      (transform.position),
       Vector3.down * (playerHeight * 0.5f + 0.2f),
      grounded ? Color.green : Color.red
- );
+    );
 
 
         SpeedControl();
@@ -204,8 +208,10 @@ public class PlayerMovement : MonoBehaviour
             rb.linearDamping = 0;
         }
 
+        UpdateSpeedDisplay();
 
-    
+
+
     }
 
     private void FixedUpdate()
@@ -453,5 +459,21 @@ public class PlayerMovement : MonoBehaviour
     public Vector3 GetSlopeMoveDirection(Vector3 direction)
     {
         return Vector3.ProjectOnPlane(direction, slopeHit.normal).normalized;
+    }
+
+    private void UpdateSpeedDisplay()
+    {
+        // Get horizontal movement speed
+        Vector3 velocity = rb.linearVelocity;
+        velocity.y = 0f;
+
+        float currentSpeed = velocity.magnitude;
+
+        // Update the Canvas text
+        if (speedText != null)
+        {
+            speedText.text = "Speed: " +
+                currentSpeed.ToString("F1") + " m/s";
+        }
     }
 }
