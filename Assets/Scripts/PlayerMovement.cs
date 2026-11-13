@@ -54,8 +54,11 @@ public class PlayerMovement : MonoBehaviour
     private RaycastHit slopeHit;
     private bool exitingSlope;
 
-    [Header("Speed Display")]
+    [Header("UI")]
     public TextMeshProUGUI speedText;
+    public TextMeshProUGUI timeText;
+    private bool timerRunning = true;
+    private float timer = 0f;
 
     public Transform orientation;
 
@@ -209,6 +212,7 @@ public class PlayerMovement : MonoBehaviour
         }
 
         UpdateSpeedDisplay();
+        UpdateTimeDisplay();
 
 
 
@@ -475,5 +479,32 @@ public class PlayerMovement : MonoBehaviour
             speedText.text = "Speed: " +
                 currentSpeed.ToString("F1") + " m/s";
         }
+    }
+
+    private void UpdateTimeDisplay()
+    {
+        // Count upwards
+        if (timerRunning)
+        {
+            timer += Time.deltaTime;
+        }
+        // Calculate hours, minutes and seconds
+
+        int minutes = (int)(timer / 60) % 60;
+        int seconds = (int)timer % 60;
+        int milliseconds = (int)((timer % 1f) * 1000);
+
+        // Display the clock
+        timeText.text =
+            minutes.ToString("00") + ":" +
+            seconds.ToString("00") + "." +
+            milliseconds.ToString("000");
+
+
+
+    }
+    public void StopTimer()
+    {
+        timerRunning = false;
     }
 }
