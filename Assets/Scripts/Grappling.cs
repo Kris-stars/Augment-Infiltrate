@@ -13,9 +13,15 @@ public class Grappling : MonoBehaviour
     [Header("Grappling")]
     public float maxGrappleDistance = 30f;
     public float grappleDelayTime = 0.2f;
-    public float overshootYAxis = 2f;
     public float maxGrappleTime = 3f;
-    public float grappleSpeedMultiplier = 2f;
+
+    // Grapple force
+    public float grappleForce = 20f;
+    public float maxGrappleForce = 40f;
+
+    // Launch direction
+    [Range(0f, 1f)]
+    public float grappleSlerp = 0.25f;
 
     [Header("Cooldown")]
     public float grapplingCd = 2f;
@@ -24,6 +30,7 @@ public class Grappling : MonoBehaviour
 
     private PlayerMovement pm;
     private Rigidbody rb;
+    private SpeedManager sm;
 
     private Vector3 grapplePoint;
 
@@ -37,6 +44,7 @@ public class Grappling : MonoBehaviour
     {
         pm = GetComponent<PlayerMovement>();
         rb = GetComponent<Rigidbody>();
+        sm = GetComponent<SpeedManager>();
     }
 
     private void Update()
@@ -93,96 +101,46 @@ public class Grappling : MonoBehaviour
         grappling = true;
         launched = false;
 
-        // Temporarily stop player movement.
+        // Temporarily disable normal movement controls
         pm.activeGrapple = true;
 
-        rb.linearVelocity = Vector3.zero;
-
         Invoke(nameof(ExecuteGrapple), grappleDelayTime);
+
     }
 
     private void ExecuteGrapple()
     {
         if (!grappling)
             return;
+        // Get the direction towards the grapple point
+        Vector3 grappleDirection =
+            (grapplePoint - transform.position).normalized;
 
-        Vector3 startPoint = transform.position;
+        // Calculate the upward launch direction
+        Vector3 launchDirection = Vector3.Slerp(
+            grappleDirection,
+            Vector3.up,
+            grappleSlerp);
 
-        float highestY = Mathf.Max(
-            startPoint.y,
-            grapplePoint.y
-        ) + overshootYAxis;
+        // Calculate the boosted grapple force
+        float currentGrappleForce = sm.GetSpeed(
+            grappleForce, maxGrappleForce);
 
-        float trajectoryHeight = highestY - startPoint.y;
-
-        Vector3 launchVelocity = CalculateJumpVelocity(
-            startPoint,
-            grapplePoint,
-            trajectoryHeight
-        );
-
+        // Enable normal gravity
         rb.useGravity = true;
-        rb.linearVelocity = launchVelocity;
+
+        // NEW - Remember grapple momentum
+        pm.grappleMomentum = true;
+
+        // Launch the player
+        rb.AddForce(
+            launchDirection.normalized * currentGrappleForce,
+            ForceMode.Impulse);
 
         launched = true;
         launchTime = Time.time;
-
-        Debug.Log("Grapple launched!");
     }
 
-    private Vector3 CalculateJumpVelocity(
-        Vector3 startPoint,
-        Vector3 endPoint,
-        float trajectoryHeight)
-    {
-        float gravity = -Physics.gravity.y;
-
-        float displacementY = endPoint.y - startPoint.y;
-
-        Vector3 displacementXZ = new Vector3(
-            endPoint.x - startPoint.x,
-            0f,
-            endPoint.z - startPoint.z
-        );
-
-        float velocityY = Mathf.Sqrt(
-            2f * gravity * trajectoryHeight
-        );
-
-        float timeUp = velocityY / gravity;
-
-        float fallHeight = trajectoryHeight - displacementY;
-
-        float timeDown = Mathf.Sqrt(
-            2f * fallHeight / gravity
-        );
-
-        float totalTime = timeUp + timeDown;
-
-        Vector3 velocityXZ = displacementXZ / totalTime;
-
-        return velocityXZ + Vector3.up * velocityY;
-    }
-
-    //private void OnCollisionEnter(Collision collision)
-    //{
-    //    //if (!grappling || !launched)
-    //    //    return;
-
-    //    //// Ignore collisions for the first 0.5 seconds.
-    //    //if (Time.time - launchTime < 0.5f)
-    //    //    return;
-
-    //    //// Only stop if we land on a surface below us.
-    //    //foreach (ContactPoint contact in collision.contacts)
-    //    //{
-    //    //    if (contact.normal.y > 0.5f)
-    //    //    {
-    //    //        StopGrapple();
-    //    //        return;
-    //    //    }
-    //    //}
-    //}
 
     public void StopGrapple()
     {

@@ -13,9 +13,8 @@ public class Sliding : MonoBehaviour
     Animator animator;
 
     [Header("Sliding")]
-    public float maxSlideTime;
-    public float slideForce;
-    private float slideTimer;
+    public float slideDeceleration = 5f;
+    public float minSlideSpeed = 2f;
 
 
     private void Start()
@@ -28,9 +27,15 @@ public class Sliding : MonoBehaviour
 
     public void OnCrouch(InputValue value)
     {
-        if (value.isPressed && pm.moveInput != Vector2.zero && pm.sprintHeld)
-        {
+        Vector3 flatVelocity = new Vector3(
+        rb.linearVelocity.x,
+        0f,
+        rb.linearVelocity.z);
 
+        float currentSpeed = flatVelocity.magnitude;
+
+        if (value.isPressed && currentSpeed > minSlideSpeed)
+        {
             StartSlide();
         }
 
@@ -38,14 +43,20 @@ public class Sliding : MonoBehaviour
 
     private void FixedUpdate()
     {
-        //if (pm.sliding)
-        //    SlidingMovement();
         if (!pm.sliding) return;
 
         if (!pm.crouchHeld)
+        {
             StopSlide();
-        else
+        }
+        else if (pm.wallRunning || pm.activeGrapple)
+        {
+            StopSlide();
+        }
+        else if (!pm.dashing)
+        {
             SlidingMovement();
+        }
     }
 
     private void StartSlide()
@@ -53,32 +64,41 @@ public class Sliding : MonoBehaviour
         pm.sliding = true;
         animator.SetBool("Slide", true);
 
-
         rb.AddForce(Vector3.down * 5f, ForceMode.Impulse);
-
-        slideTimer = maxSlideTime;
     }
 
     private void SlidingMovement()
     {
-        Vector3 inputDirection = orientation.forward * pm.moveInput.y + orientation.right * pm.moveInput.x;
+        // Get the current horizontal velocity
+        Vector3 flatVelocity = new Vector3(
+            rb.linearVelocity.x,
+            0f,
+            rb.linearVelocity.z);
 
-        // sliding normal
-        if (!pm.OnSlope() || rb.linearVelocity.y > -0.1f)
+        // Get the current speed
+        float currentSpeed = flatVelocity.magnitude;
+
+        // Reduce the speed gradually while grounded
+        if (pm.IsGrounded)
         {
-            rb.AddForce(inputDirection.normalized * slideForce, ForceMode.Force);
-
-            slideTimer -= Time.deltaTime;
+            currentSpeed -= slideDeceleration * Time.fixedDeltaTime;
         }
 
-        // sliding down a slope
-        else
+        // Stop sliding when moving too slowly
+        if (currentSpeed <= minSlideSpeed)
         {
-            rb.AddForce(pm.GetSlopeMoveDirection(inputDirection) * slideForce, ForceMode.Force);
-        }
-
-        if (slideTimer <= 0)
             StopSlide();
+            return;
+        }
+
+        // Keep the original direction
+        Vector3 newVelocity = flatVelocity.normalized * currentSpeed;
+
+        // Apply the new speed
+        rb.linearVelocity = new Vector3(
+            newVelocity.x,
+            rb.linearVelocity.y,
+            newVelocity.z);
     }
 
     private void StopSlide()

@@ -165,6 +165,7 @@ GameObject:
   - component: {fileID: 7006002724131278227}
   - component: {fileID: 7502796637764603138}
   - component: {fileID: 7849602821097734966}
+  - component: {fileID: 4285039036568695065}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -234,6 +235,8 @@ MonoBehaviour:
   sprintSpeed: 10
   slideSpeed: 30
   wallrunSpeed: 13
+  maxWalkSpeed: 0
+  maxSprintSpeed: 0
   speedIncreaseMultiplier: 1.5
   slopeIncreaseMultiplier: 2.5
   groundDrag: 1
@@ -253,6 +256,8 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 128
   maxSlopeAngle: 90
+  speedText: {fileID: 0}
+  timeText: {fileID: 0}
   orientation: {fileID: 7950499037596832369}
   moveInput: {x: 0, y: 0}
   jumpHeld: 0
@@ -436,6 +441,20 @@ MonoBehaviour:
   maxGrappleTime: 2
   grappleSpeedMultiplier: 2
   grapplingCd: 2
+--- !u!114 &4285039036568695065
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2939363461369112195}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b04040db5f293a048a32d61f7239d9e8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SpeedManager
+  speedBoost: 0
+  boostPerKill: 0.2
 --- !u!1 &4261416865791651993
 GameObject:
   m_ObjectHideFlags: 0

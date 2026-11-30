@@ -1,8 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Put this on the SAME GameObject as PlayerMovement and PlayerInput.
-// Add a "Dash" action (Button) to your Input Actions asset.
+
 [RequireComponent(typeof(PlayerMovement))]
 public class Dashing : MonoBehaviour
 {
@@ -10,11 +9,14 @@ public class Dashing : MonoBehaviour
     public Transform orientation;
     public Transform playerCam;
 
+
     Rigidbody rb;
     PlayerMovement pm;
+    SpeedManager speedManager;
 
     [Header("Dashing")]
     public float dashForce = 20f;
+    public float maxDashForce = 40f;
     public float dashUpwardForce = 0f;
     public float maxDashYSpeed = 15f;
     public float dashDuration = 0.25f;
@@ -37,6 +39,7 @@ public class Dashing : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
         pm = GetComponent<PlayerMovement>();
+        speedManager = GetComponent<SpeedManager>();
     }
 
     private void Update()
@@ -61,7 +64,12 @@ public class Dashing : MonoBehaviour
         dashCdTimer = dashCd;
 
         Vector3 direction = GetDirection(forwardT);
-        Vector3 forceToApply = direction * dashForce + orientation.up * dashUpwardForce;
+        float currentDashForce = speedManager.GetSpeed(
+    dashForce, maxDashForce);
+
+        // CHANGED - Use the calculated force
+        Vector3 forceToApply = direction * currentDashForce
+            + orientation.up * dashUpwardForce;
 
         pm.dashing = true;
         pm.maxYSpeed = maxDashYSpeed;
