@@ -10,6 +10,11 @@ public class PlayerDiscThrower : MonoBehaviour
     [Header("Recall")]
     public float lookingAngle = 45f;
 
+    public LayerMask recallObstacles;
+
+    [Header("Recall Visuals")]
+    public LineRenderer discRecallLine;
+
     [Header("Camera")]
     public Transform playerCamera;
 
@@ -32,6 +37,9 @@ public class PlayerDiscThrower : MonoBehaviour
 
         // Start with the disc in the player's hand.
         disc.SetHeld();
+
+        discRecallLine.positionCount = 2;
+        discRecallLine.enabled = false;
     }
 
 
@@ -51,13 +59,7 @@ public class PlayerDiscThrower : MonoBehaviour
 
     public void RecallDisc()
     {
-        if (disc == null)
-            return;
-
-        if (disc.IsHeld || disc.currentState == DiscController.DiscState.Returning)
-            return;
-
-        if (IsLookingAtDisc())
+        if (CanRecallDisc())
         {
             disc.Recall();
         }
@@ -81,6 +83,69 @@ public class PlayerDiscThrower : MonoBehaviour
         );
 
         return angle <= lookingAngle;
+    }
+
+    private bool IsDiscBlocked()
+    {
+        if (disc == null)
+            return true;
+
+        Vector3 start = throwOrigin.position;
+
+        Vector3 direction =
+            disc.transform.position - start;
+
+        float distance = direction.magnitude;
+
+        // Check whether a wall is between us and the disc
+        return Physics.Raycast(
+            start,
+            direction.normalized,
+            Mathf.Max(0f, distance - 0.05f),
+            recallObstacles,
+            QueryTriggerInteraction.Ignore
+        );
+    }
+
+    public bool CanRecallDisc()
+    {
+        if (disc == null)
+            return false;
+
+        if (disc.IsHeld)
+            return false;
+
+        if (disc.currentState ==
+            DiscController.DiscState.Returning)
+            return false;
+
+        if (!IsLookingAtDisc())
+            return false;
+
+        if (IsDiscBlocked())
+            return false;
+
+        return true;
+    }
+
+    private void LateUpdate()
+    {
+        if (disc != null &&
+            disc.currentState ==
+            DiscController.DiscState.Returning)
+        {
+            discRecallLine.enabled = true;
+
+            discRecallLine.SetPosition(
+                0, throwOrigin.position);
+
+            discRecallLine.SetPosition(
+                1, disc.transform.position);
+        }
+        else
+        {
+            discRecallLine.enabled = false;
+        }
     }
 
 
