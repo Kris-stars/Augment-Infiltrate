@@ -30,6 +30,7 @@ public class Dashing : MonoBehaviour
     [Header("Cooldown")]
     public float dashCd = 1.5f;
     private float dashCdTimer;
+    private bool canDash = true;
 
 
 
@@ -46,6 +47,11 @@ public class Dashing : MonoBehaviour
     {
         if (dashCdTimer > 0)
             dashCdTimer -= Time.deltaTime;
+
+        if (pm.IsGrounded && !pm.dashing)
+        {
+            canDash = true;
+        }
     }
 
     // Called automatically by PlayerInput (Behavior = Send Messages) for the "Dash" action
@@ -57,6 +63,12 @@ public class Dashing : MonoBehaviour
     private void Dash()
     {
         if (dashCdTimer > 0) return;
+
+        // Stop the player from dashing again
+        if (!canDash) return;
+
+        // Use up the available dash
+        canDash = false;
 
         Transform forwardT = (useCameraForward && playerCam != null) ? playerCam : orientation;
 

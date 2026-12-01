@@ -8,16 +8,22 @@ public class playerCombat : MonoBehaviour
 
     Animator animator;
     private PlayerMovement pm;
+    private Rigidbody rb;
 
+
+    [Header("Damage")]
+    public float baseDamage = 5f;
+    public float damageMultiplier = 5f;
 
     public bool attacking;
     public bool blocking;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
+
     void Start()
     {
         animator = GetComponent<Animator>();
-      
+        rb = GetComponent<Rigidbody>();
+
     }
 
     // Update is called once per frame
@@ -52,25 +58,40 @@ public class playerCombat : MonoBehaviour
 
             if (blocking)
             {
-                //if (other.GetComponent<EnemyAI>().currentState == EnemyAI.State.Attack)
-                //{
-                //    other.GetComponent<EnemyAI>().currentState = EnemyAI.State.Stuned;
-                //    Debug.Log("Enemy is stunned! FFFFFFFFFFOOOOOOORRRSSSSSSSUUUUUREEEEEEEE");
-
-                //}
+               
                 blocking = false;
             }
 
             if (attacking)
             {
-                //other.GetComponent<EnemyAI>().currentState = EnemyAI.State.Stuned;
-                //Debug.Log("Enemy is attacked");
+
+                // Get the enemy
+                EnemyAI enemy = other.GetComponentInParent<EnemyAI>();
+
+                if (enemy != null)
+                {
+                    // Get the player's horizontal speed
+                    Vector3 velocity = rb.linearVelocity;
+                    velocity.y = 0f;
+
+                    float currentSpeed = velocity.magnitude;
+
+                    // Calculate damage using player speed
+                    float damage = baseDamage +
+                        currentSpeed * damageMultiplier;
+
+                    // Damage the enemy
+                    enemy.TakeDamage(damage);
+
+                    Debug.Log("Damage dealt: " + damage);
+                }
+
                 attacking = false;
             }
             if(pm.sliding)
             {
                 other.GetComponent<EnemyAI>().currentState = EnemyAI.State.Stuned;
-                //Debug.Log("Enemy is slide stunned!");
+                
                 pm.sliding = false;
                
             }

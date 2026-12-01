@@ -25,6 +25,12 @@ public class EnemyAI : MonoBehaviour
     public float windUpTime = 2f;      // how long the enemy winds up before hitting
     public float stunCooldown = 5f;    // how long the enemy stays stunned
 
+    [Header("Health")]
+    public float maxHealth = 100f;
+    public float currentHealth;
+
+    private bool isDead = false;
+
     public bool attacking = false;
     private bool windingUp = false;
     private int patrolIndex = 0;
@@ -52,6 +58,8 @@ public class EnemyAI : MonoBehaviour
         rb.freezeRotation = true;
         layerMask = LayerMask.GetMask("Block");
         meshRenderer = rb.GetComponent<MeshRenderer>();
+
+        currentHealth = maxHealth;
     }
 
     void Update()
@@ -131,17 +139,7 @@ public class EnemyAI : MonoBehaviour
             currentState = State.Chase;
     }
 
-    //void Shoot()
-    //{
-    //    bulletTimer -= Time.deltaTime;
-    //    if (bulletTimer <= 0f)
-    //    {
-    //        GameObject bullet = Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
-    //        Rigidbody bulletRb = bullet.GetComponent<Rigidbody>();
-    //        bulletRb.AddForce(firePoint.forward * 10f, ForceMode.Impulse);
-    //        bulletTimer = 5f; // Reset the timer
-    //    }
-    //}
+
     void Chase()
     {
         meshRenderer.material.color = Color.black;
@@ -166,19 +164,7 @@ public class EnemyAI : MonoBehaviour
             currentState = State.Attack;
     }
 
-    //void Chase()
-    //{
-    //    meshRenderer.material.color = Color.black;
-    //    MoveTowards(player.position, chaseSpeed);
-
-    //    float dist = Vector3.Distance(transform.position, player.position);
-
-    //    if (dist > chaseDistance + 2f)
-    //        currentState = State.Patrol;
-
-    //    if (dist < attackDistance)
-    //        currentState = State.Attack;
-    //}
+   
     void Shoot()
     {
         float distance = Vector3.Distance(transform.position, player.position);
@@ -306,5 +292,35 @@ public class EnemyAI : MonoBehaviour
         {
            EnterStun();
         }
+    }
+
+    public void TakeDamage(float damage)
+    {
+        if (isDead)
+            return;
+
+        // Remove health
+        currentHealth -= damage;
+
+        Debug.Log("Enemy health: " + currentHealth);
+
+        // Check if the enemy has died
+        if (currentHealth <= 0f)
+        {
+            Die();
+        }
+    }
+
+    public void Die()
+    {
+        if (isDead)
+            return;
+
+        isDead = true;
+        currentHealth = 0f;
+
+        Debug.Log("Enemy killed!");
+
+        Destroy(gameObject);
     }
 }

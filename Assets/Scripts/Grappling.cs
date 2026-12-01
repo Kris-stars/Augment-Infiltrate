@@ -13,11 +13,13 @@ public class Grappling : MonoBehaviour
     [Header("Grappling")]
     public float maxGrappleDistance = 30f;
     public float grappleDelayTime = 0.2f;
-    public float maxGrappleTime = 3f;
 
     // Grapple force
     public float grappleForce = 20f;
     public float maxGrappleForce = 40f;
+
+    [Range(0f, 1f)]
+    public float momentumRetention = 0.25f;
 
     // Launch direction
     [Range(0f, 1f)]
@@ -35,9 +37,7 @@ public class Grappling : MonoBehaviour
     private Vector3 grapplePoint;
 
     private bool grappling;
-    private bool launched;
-    private float launchTime;
-    private bool hasLeftGround = false;
+ 
 
 
     private void Start()
@@ -52,14 +52,6 @@ public class Grappling : MonoBehaviour
         if (grapplingCdTimer > 0f)
         {
             grapplingCdTimer -= Time.deltaTime;
-        }
-
-        if (grappling && launched)
-        {
-            if (Time.time - launchTime >= maxGrappleTime)
-            {
-                StopGrapple();
-            }
         }
     }
 
@@ -99,7 +91,7 @@ public class Grappling : MonoBehaviour
 
         grapplePoint = hit.point;
         grappling = true;
-        launched = false;
+        
 
         // Temporarily disable normal movement controls
         pm.activeGrapple = true;
@@ -132,13 +124,18 @@ public class Grappling : MonoBehaviour
         // NEW - Remember grapple momentum
         pm.grappleMomentum = true;
 
+        // Temporarily ignore ground detection
+        pm.grappleGroundTimer = pm.grappleGroundIgnoreTime;
+
+        // Retain some of the player's existing momentum
+        rb.linearVelocity = rb.linearVelocity * momentumRetention;
+
         // Launch the player
         rb.AddForce(
             launchDirection.normalized * currentGrappleForce,
             ForceMode.Impulse);
 
-        launched = true;
-        launchTime = Time.time;
+        StopGrapple();
     }
 
 
@@ -151,7 +148,7 @@ public class Grappling : MonoBehaviour
         CancelInvoke(nameof(ExecuteGrapple));
 
         grappling = false;
-        launched = false;
+        
 
         pm.activeGrapple = false;
 

@@ -12,5 +12,14 @@ public class KillZone : MonoBehaviour
                 SceneManager.GetActiveScene().buildIndex
             );
         }
+        else if (other.CompareTag("Enemy"))
+        {
+            EnemyAI enemy = other.GetComponentInParent<EnemyAI>();
+
+            if (enemy != null)
+            {
+                enemy.Die();
+            }
+        }
     }
 }

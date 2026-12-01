@@ -37,6 +37,11 @@ public class PlayerMovement : MonoBehaviour
     public bool activeGrapple = false;
     public bool grappleMomentum = false;
 
+    public float grappleGroundIgnoreTime = 0.2f;
+    public float grappleGroundTimer = 0f;
+
+    public float grappleAirMultiplier = 0.2f;
+
     [Header("Jumping")]
     public float jumpForce;
     public float jumpCooldown;
@@ -194,6 +199,15 @@ public class PlayerMovement : MonoBehaviour
     playerHeight * 0.5f + 0.2f,
     whatIsGround
     );
+
+        // Temporarily ignore the ground after grappling
+        if (grappleGroundTimer > 0f)
+        {
+            grappleGroundTimer -= Time.deltaTime;
+
+            grounded = false;
+        }
+
         Debug.DrawRay(
      (transform.position),
       Vector3.down * (playerHeight * 0.5f + 0.2f),
@@ -201,7 +215,7 @@ public class PlayerMovement : MonoBehaviour
     );
 
         // NEW - End grapple momentum when another movement takes over
-        if (grappleMomentum && !activeGrapple)
+        if (grappleMomentum)
         {
             if (grounded || sliding || wallRunning || dashing)
             {
@@ -477,10 +491,6 @@ public class PlayerMovement : MonoBehaviour
 
     private void MovePlayer()
     {
-        if (activeGrapple) return;
-
-        if (grappleMomentum) return;
-
 
         if (dashing) return;
 
@@ -489,7 +499,7 @@ public class PlayerMovement : MonoBehaviour
         if (wallRunning) return;
 
         // NEW - Stop moving when grounded with no input
-        if (grounded && moveInput == Vector2.zero && !wallRunning)
+        if (grounded && moveInput == Vector2.zero && !wallRunning && grappleGroundTimer <= 0f)
         {
             rb.linearVelocity = new Vector3(
                 0f,
@@ -517,7 +527,21 @@ public class PlayerMovement : MonoBehaviour
 
         // in air
         else if (!grounded)
-            rb.AddForce(moveDirection.normalized * moveSpeed * 10f * airMultiplier, ForceMode.Force);
+        {
+            if (grappleMomentum)
+            {
+                rb.AddForce(moveDirection.normalized
+                    * moveSpeed * 10f * airMultiplier
+                    * grappleAirMultiplier,
+                    ForceMode.Force);
+            }
+            else
+            {
+                rb.AddForce(moveDirection.normalized
+                    * moveSpeed * 10f * airMultiplier,
+                    ForceMode.Force);
+            }
+        }
 
         //// turn gravity off while on slope
         //rb.useGravity = !OnSlope();

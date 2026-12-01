@@ -8,6 +8,29 @@ public class SpeedManager : MonoBehaviour
 
     public float boostPerKill = 0.2f;
 
+    public float boostDelay = 5f;
+    public float boostDecreaseRate = 0.05f;
+
+    private float boostTimer = 0f;
+
+    private void Update()
+    {
+        // decrease the speed boost over time
+        if (boostTimer > 0f)
+        {
+            boostTimer -= Time.deltaTime;
+        }
+        else
+        {
+            speedBoost -= boostDecreaseRate * Time.deltaTime;
+            // stop the boost going below the minimum
+            if (speedBoost < 0f)
+            {
+                speedBoost = 0f;
+            }
+        }
+    }
+
 
     // increase the speed boost when killing an enemy
     public void AddKill()
@@ -25,6 +48,8 @@ public class SpeedManager : MonoBehaviour
         {
             speedBoost = 0f;
         }
+
+        boostTimer = boostDelay;
     }
 
     // Calculate the current movement speed
