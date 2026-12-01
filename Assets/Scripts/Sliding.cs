@@ -15,6 +15,7 @@ public class Sliding : MonoBehaviour
     [Header("Sliding")]
     public float slideDeceleration = 5f;
     public float minSlideSpeed = 2f;
+    public float minSlideAngle = 25f;
 
 
     private void Start()
@@ -43,7 +44,21 @@ public class Sliding : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (!pm.sliding) return;
+        if (!pm.sliding &&
+        pm.crouchHeld &&
+        pm.IsGrounded &&
+        pm.OnSlope() &&
+        pm.GetSlopeAngle() >= minSlideAngle &&
+        !pm.dashing &&
+        !pm.wallRunning &&
+        !pm.activeGrapple)
+        {
+            StartSlide();
+        }
+
+        // Stop here if the player is not sliding
+        if (!pm.sliding)
+            return;
 
         if (!pm.crouchHeld)
         {
@@ -64,37 +79,48 @@ public class Sliding : MonoBehaviour
         pm.sliding = true;
         animator.SetBool("Slide", true);
 
-        rb.AddForce(Vector3.down * 5f, ForceMode.Impulse);
+        if (!pm.IsGrounded)
+        {
+            rb.AddForce(Vector3.down * 5f,
+                ForceMode.Impulse);
+        }
     }
 
     private void SlidingMovement()
     {
-        // Get the current horizontal velocity
+        // On slopes, allow gravity to control the slide
+        if (pm.IsGrounded && pm.OnSlope())
+        {
+            return;
+        }
+
+        // Get horizontal velocity
         Vector3 flatVelocity = new Vector3(
             rb.linearVelocity.x,
             0f,
             rb.linearVelocity.z);
 
-        // Get the current speed
         float currentSpeed = flatVelocity.magnitude;
 
-        // Reduce the speed gradually while grounded
+        // Only reduce speed on flat ground
         if (pm.IsGrounded)
         {
-            currentSpeed -= slideDeceleration * Time.fixedDeltaTime;
-        }
+            currentSpeed -=
+                slideDeceleration * Time.fixedDeltaTime;
 
-        // Stop sliding when moving too slowly
-        if (currentSpeed <= minSlideSpeed)
-        {
-            StopSlide();
-            return;
+            // Stop when moving too slowly on flat ground
+            if (currentSpeed <= minSlideSpeed)
+            {
+                StopSlide();
+                return;
+            }
         }
 
         // Keep the original direction
-        Vector3 newVelocity = flatVelocity.normalized * currentSpeed;
+        Vector3 newVelocity =
+            flatVelocity.normalized * currentSpeed;
 
-        // Apply the new speed
+        // Preserve vertical movement
         rb.linearVelocity = new Vector3(
             newVelocity.x,
             rb.linearVelocity.y,

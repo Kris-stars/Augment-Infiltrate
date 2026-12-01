@@ -5680,6 +5680,12 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 5c0a34e62b568204686c284dbe0b2960, type: 3}
+--- !u!136 &1781430006 stripped
+CapsuleCollider:
+  m_CorrespondingSourceObject: {fileID: 9204399768218620951, guid: 297f0ac26a374564a8115758b0922a97,
+    type: 3}
+  m_PrefabInstance: {fileID: 4373918766377568586}
+  m_PrefabAsset: {fileID: 0}
 --- !u!43 &1800029170
 Mesh:
   m_ObjectHideFlags: 0
@@ -6696,6 +6702,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7861884466534401007, guid: 297f0ac26a374564a8115758b0922a97,
         type: 3}
+      propertyPath: maxSlopeAngle
+      value: 70
+      objectReference: {fileID: 0}
+    - target: {fileID: 7861884466534401007, guid: 297f0ac26a374564a8115758b0922a97,
+        type: 3}
       propertyPath: maxCrouchSpeed
       value: 8
       objectReference: {fileID: 0}
@@ -6709,6 +6720,11 @@ PrefabInstance:
       propertyPath: maxWallrunSpeed
       value: 20
       objectReference: {fileID: 0}
+    - target: {fileID: 7861884466534401007, guid: 297f0ac26a374564a8115758b0922a97,
+        type: 3}
+      propertyPath: groundBodyCollider
+      value: 
+      objectReference: {fileID: 1781430006}
     - target: {fileID: 8174907460448899199, guid: 297f0ac26a374564a8115758b0922a97,
         type: 3}
       propertyPath: maxWallRunForce

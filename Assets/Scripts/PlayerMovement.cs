@@ -59,6 +59,10 @@ public class PlayerMovement : MonoBehaviour
     [Header("Ground Check")]
     public float playerHeight;
     public LayerMask whatIsGround;
+
+    public Collider groundBodyCollider;
+    public float groundCheckExtra = 0.15f;
+
     bool grounded;
     public bool IsGrounded => grounded; // read by WallRunning
 
@@ -66,6 +70,7 @@ public class PlayerMovement : MonoBehaviour
     public float maxSlopeAngle;
     private RaycastHit slopeHit;
     private bool exitingSlope;
+
 
     [Header("UI")]
     public TextMeshProUGUI speedText;
@@ -78,7 +83,7 @@ public class PlayerMovement : MonoBehaviour
     [HideInInspector] public Vector2 moveInput;
     [HideInInspector] public bool jumpHeld;
     [HideInInspector] public bool sprintHeld;
-    //[HideInInspector] public bool crouchHeld;
+
 
     PlayerInput playerInput;
     InputAction crouchAction;
@@ -193,12 +198,7 @@ public class PlayerMovement : MonoBehaviour
     private void Update()
     {
         // ground check
-        grounded = Physics.Raycast(
-    transform.position + Vector3.up * 0.2f,
-    Vector3.down,
-    playerHeight * 0.5f + 0.2f,
-    whatIsGround
-    );
+        CheckGround();
 
         // Temporarily ignore the ground after grappling
         if (grappleGroundTimer > 0f)
@@ -306,19 +306,6 @@ public class PlayerMovement : MonoBehaviour
             desiredMoveSpeed = speedManager.GetSpeed(
         walkSpeed, maxWalkSpeed);
 
-            // Mode - Sliding
-            //if (sliding)
-            //{
-
-            //    state = MovementState.sliding;
-
-            //    if (OnSlope() && rb.linearVelocity.y < 0.1f)
-            //        desiredMoveSpeed = slideSpeed;
-
-            //    else
-            //        desiredMoveSpeed = sprintSpeed;
-            //}
-            // Mode - Crouching
             if (crouchHeld)
             {
                 state = MovementState.crouching;
@@ -543,12 +530,7 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
-        //// turn gravity off while on slope
-        //rb.useGravity = !OnSlope();
 
-        //// (not while wallrunning: WallRunning controls gravity then, otherwise the two scripts fight over it)
-        //if (!wallrunning)
-        //    rb.useGravity = !OnSlope();
     }
 
     private void SpeedControl()
@@ -623,16 +605,72 @@ public class PlayerMovement : MonoBehaviour
         exitingSlope = false;
     }
 
-    public bool OnSlope()
+    private void CheckGround()
     {
-        if (Physics.Raycast(transform.position, Vector3.down, out slopeHit, playerHeight * 0.5f + 0.3f,
-                        whatIsGround, QueryTriggerInteraction.Ignore))
+        // Get the current size of the player collider
+        Bounds bounds = groundBodyCollider.bounds;
+
+        // Calculate the ground check radius
+        float radius = Mathf.Min(
+            bounds.extents.x,
+            bounds.extents.z) * 0.85f;
+
+        radius = Mathf.Min(
+            radius, bounds.extents.y * 0.85f);
+
+        // Calculate how far down to check
+        float distance =
+            bounds.extents.y - radius + groundCheckExtra;
+
+        // Check for ground underneath the player
+        grounded = Physics.SphereCast(
+            bounds.center,
+            radius,
+            Vector3.down,
+            out slopeHit,
+            distance,
+            whatIsGround,
+            QueryTriggerInteraction.Ignore
+        );
+
+        // Do not count walls as ground
+        if (grounded)
         {
-            float angle = Vector3.Angle(Vector3.up, slopeHit.normal);
-            return grounded && angle < maxSlopeAngle && angle != 0;
+            float angle = Vector3.Angle(
+                Vector3.up, slopeHit.normal);
+
+            if (angle > maxSlopeAngle)
+            {
+                grounded = false;
+            }
         }
 
-        return false;
+        // Ignore the ground while jumping upwards
+        if (exitingSlope && rb.linearVelocity.y > 0.1f)
+        {
+            grounded = false;
+        }
+    }
+
+    public bool OnSlope()
+    {
+        if (!grounded)
+            return false;
+
+        float angle = Vector3.Angle(
+            Vector3.up, slopeHit.normal);
+
+        return angle > 0.1f &&
+               angle <= maxSlopeAngle;
+    }
+
+    public float GetSlopeAngle()
+    {
+        if (!grounded)
+            return 0f;
+
+        return Vector3.Angle(
+            Vector3.up, slopeHit.normal);
     }
 
     public Vector3 GetSlopeMoveDirection(Vector3 direction)
