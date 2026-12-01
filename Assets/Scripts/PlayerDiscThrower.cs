@@ -82,4 +82,6 @@ public class PlayerDiscThrower : MonoBehaviour
 
         return angle <= lookingAngle;
     }
+
+
 }

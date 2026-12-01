@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
 
 public class SpeedManager : MonoBehaviour
 {
@@ -12,6 +14,11 @@ public class SpeedManager : MonoBehaviour
     public float boostDecreaseRate = 0.05f;
 
     private float boostTimer = 0f;
+
+    [Header("UI")]
+    public Slider speedBoostBar;
+    public TextMeshProUGUI speedBoostText;
+    public Image speedBoostFill;
 
     private void Update()
     {
@@ -29,6 +36,18 @@ public class SpeedManager : MonoBehaviour
                 speedBoost = 0f;
             }
         }
+
+        if (speedBoostBar != null)
+        {
+            speedBoostBar.value = speedBoost;
+        }
+        if (speedBoostText != null)
+        {
+            speedBoostText.text =
+                (speedBoost * 100f).ToString("F0") + "%";
+        }
+
+        UpdateBoostColour();
     }
 
 
@@ -56,5 +75,32 @@ public class SpeedManager : MonoBehaviour
     public float GetSpeed(float minSpeed, float maxSpeed)
     {
         return Mathf.Lerp(minSpeed, maxSpeed, speedBoost);
+    }
+
+    private void UpdateBoostColour()
+    {
+        if (speedBoostFill == null)
+            return;
+
+        if (speedBoost >= 1f)
+        {
+            speedBoostFill.color = Color.blue;
+        }
+        else if (speedBoost >= 0.75f)
+        {
+            speedBoostFill.color = Color.green;
+        }
+        else if (speedBoost >= 0.5f)
+        {
+            speedBoostFill.color = Color.yellow;
+        }
+        else if (speedBoost >= 0.25f)
+        {
+            speedBoostFill.color = Color.red;
+        }
+        else
+        {
+            speedBoostFill.color = Color.black;
+        }
     }
 }

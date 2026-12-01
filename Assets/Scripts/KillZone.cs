@@ -18,7 +18,7 @@ public class KillZone : MonoBehaviour
 
             if (enemy != null)
             {
-                enemy.Die();
+                enemy.Die(false);
             }
         }
     }

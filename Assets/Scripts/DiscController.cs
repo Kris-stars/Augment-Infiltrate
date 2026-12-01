@@ -190,6 +190,18 @@ public class DiscController : MonoBehaviour
         StartCoroutine(ReturnToPlayer());
     }
 
+    public void ReturnAfterEnemyDeath()
+    {
+        // Remove the disc from the enemy
+        transform.SetParent(null);
+
+        // Remove the reference to the dead enemy
+        stuckEnemy = null;
+
+        // Return the disc to the player
+        Recall();
+    }
+
     // Return disc using Slerp.
     private IEnumerator ReturnToPlayer()
     {

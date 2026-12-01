@@ -41,6 +41,7 @@ public class EnemyAI : MonoBehaviour
     Rigidbody rb;
     LayerMask layerMask;
     MeshRenderer meshRenderer;
+    private SpeedManager sm;
 
     [Header("Shooting")]
     public bool attack;                 // true = melee, false = shooter
@@ -58,6 +59,7 @@ public class EnemyAI : MonoBehaviour
         rb.freezeRotation = true;
         layerMask = LayerMask.GetMask("Block");
         meshRenderer = rb.GetComponent<MeshRenderer>();
+        sm = player.GetComponent<SpeedManager>();
 
         currentHealth = maxHealth;
     }
@@ -307,17 +309,31 @@ public class EnemyAI : MonoBehaviour
         // Check if the enemy has died
         if (currentHealth <= 0f)
         {
-            Die();
+            Die(true);
         }
     }
 
-    public void Die()
+    public void Die(bool returnDisc)
     {
         if (isDead)
             return;
 
         isDead = true;
         currentHealth = 0f;
+
+        if (returnDisc)
+        {
+            DiscController disc = GetComponentInChildren<DiscController>();
+
+            if (disc != null)
+            {
+                disc.ReturnAfterEnemyDeath();
+            }
+        }
+        if (sm != null)
+        {
+            sm.AddKill();
+        }
 
         Debug.Log("Enemy killed!");
 
