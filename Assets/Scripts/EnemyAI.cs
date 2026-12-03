@@ -31,7 +31,6 @@ public class EnemyAI : MonoBehaviour
 
     private bool isDead = false;
 
-    public bool attacking = false;
     private bool windingUp = false;
     private int patrolIndex = 0;
     private float attackTimer = 0f;
@@ -64,17 +63,27 @@ public class EnemyAI : MonoBehaviour
         currentHealth = maxHealth;
     }
 
-    void Update()
+
+
+    void FixedUpdate()
     {
+
+        if (isDead)
+            return;
+
+        // Enemy state machine
         switch (currentState)
         {
             case State.Patrol:
                 Patrol();
                 break;
+
             case State.Chase:
                 Chase();
                 break;
+
             case State.Attack:
+
                 if (attack)
                 {
                     Attack();
@@ -85,60 +94,79 @@ public class EnemyAI : MonoBehaviour
                 }
 
                 break;
+
             case State.Stuned:
                 Stuned();
                 break;
         }
 
-        attackTimer -= Time.deltaTime;
-    }
+        attackTimer -= Time.fixedDeltaTime;
 
-    void FixedUpdate()
-    {
-
-        // Only check for a block while the enemy is winding up its attack
-        if (currentState != State.Attack || !windingUp) return;
+        // Check for a block during an attack
+        if (currentState != State.Attack || !windingUp)
+            return;
 
         RaycastHit hit;
-        // Layer mask only contains the "Block" layer, and the ray is limited to attack range
-        if (Physics.Raycast(transform.position, transform.forward, out hit, attackDistance, layerMask))
-        {
-            Debug.DrawRay(transform.position, transform.forward * hit.distance, Color.yellow);
 
+        if (Physics.Raycast(
+            transform.position,
+            transform.forward,
+            out hit,
+            attackDistance,
+            layerMask))
+        {
             if (hit.collider.CompareTag("Block"))
             {
-                Debug.Log("Attack blocked! Enemy stunned.");
                 EnterStun();
             }
-        }
-        else
-        {
-            Debug.DrawRay(transform.position, transform.forward * attackDistance, Color.white);
         }
     }
 
     public void EnterStun()
     {
+        if (isDead)
+            return;
+
+        StopMovement();
+
         windingUp = false;
-        attacking = false;
 
         attackTimer = attackCooldown;
         stunTimer = stunCooldown;
+
         meshRenderer.material.color = Color.gray;
 
-        currentState = State.Stuned; // this is what makes the switch run Stuned() from now on
+        currentState = State.Stuned;
     }
 
     void Patrol()
     {
-        Transform point = patrolPoints[patrolIndex];
-        MoveTowards(point.position, patrolSpeed);
+        if (patrolPoints != null &&
+        patrolPoints.Length > 0)
+        {
+            Transform point = patrolPoints[patrolIndex];
 
-        if (Vector3.Distance(transform.position, point.position) < 0.3f)
-            patrolIndex = (patrolIndex + 1) % patrolPoints.Length;
+            MoveTowards(point.position, patrolSpeed);
 
-        if (Vector3.Distance(transform.position, player.position) < chaseDistance)
+            if (Vector3.Distance(
+                transform.position,
+                point.position) < 0.3f)
+            {
+                patrolIndex =
+                    (patrolIndex + 1) % patrolPoints.Length;
+            }
+        }
+        else
+        {
+            StopMovement();
+        }
+
+        if (Vector3.Distance(
+            transform.position,
+            player.position) < chaseDistance)
+        {
             currentState = State.Chase;
+        }
     }
 
 
@@ -178,9 +206,8 @@ public class EnemyAI : MonoBehaviour
             return;
 
         }
-        float minimumDistance = minimumShootDistance;
 
-        if (distance < minimumDistance)
+        if (distance < minimumShootDistance)
         {
             Vector3 awayDirection =
                 transform.position - player.position;
@@ -189,8 +216,16 @@ public class EnemyAI : MonoBehaviour
 
             awayDirection.Normalize();
 
-            transform.position +=
-                awayDirection * chaseSpeed * Time.deltaTime;
+            Vector3 velocity = awayDirection * chaseSpeed;
+
+            rb.linearVelocity = new Vector3(
+                velocity.x,
+                rb.linearVelocity.y,
+                velocity.z);
+        }
+        else
+        {
+            StopMovement();
         }
 
         // turn to face the player (flat, so the enemy doesn't tilt)
@@ -212,10 +247,6 @@ public class EnemyAI : MonoBehaviour
                 bulletRb.useGravity = false;  // fly straight
                 bulletRb.linearVelocity = dir * bulletSpeed;
             }
-            else
-            {
-                Debug.LogWarning("Bullet prefab has no Rigidbody!");
-            }
 
             Destroy(bullet, 5f);              // clean up missed bullets
             bulletTimer = fireRate;
@@ -223,7 +254,10 @@ public class EnemyAI : MonoBehaviour
     }
     void Attack()
     {
-        transform.LookAt(player);
+        Vector3 lookPos = new Vector3(player.position.x,transform.position.y,player.position.z);
+
+        transform.LookAt(lookPos);
+
         float dist = Vector3.Distance(transform.position, player.position);
 
         // Player moved out of range: cancel any wind up and go back to chasing
@@ -234,6 +268,8 @@ public class EnemyAI : MonoBehaviour
             return;
         }
 
+        StopMovement();
+
         if (windingUp)
         {
             // Wind up in progress
@@ -243,12 +279,12 @@ public class EnemyAI : MonoBehaviour
             {
                 // Wind up finished without being blocked -> do the attack
                 windingUp = false;
-                attacking = true;
-                meshRenderer.material.color = Color.red;
+
+                
                 Debug.Log("Enemy attacked the player!");
-                // TODO: damage the player here
+
                 attackTimer = attackCooldown;
-                attacking = false;
+
                 meshRenderer.material.color = Color.blue;
             }
         }
@@ -277,23 +313,41 @@ public class EnemyAI : MonoBehaviour
 
     void MoveTowards(Vector3 target, float speed)
     {
-        Vector3 dir = (target - transform.position).normalized;
-        transform.position += dir * speed * Time.deltaTime;
-        transform.LookAt(target);
+        Vector3 dir = target - transform.position;
+
+        dir.y = 0f;
+
+        dir.Normalize();
+
+        // Calculate horizontal movement
+        Vector3 velocity = dir * speed;
+
+        // Preserve gravity and vertical movement
+        rb.linearVelocity = new Vector3(
+            velocity.x,
+            rb.linearVelocity.y,
+            velocity.z);
+
+        // Face the movement direction
+        if (dir != Vector3.zero)
+        {
+            transform.rotation =
+                Quaternion.LookRotation(dir);
+        }
+    }
+
+    private void StopMovement()
+    {
+        rb.linearVelocity = new Vector3(
+            0f,
+            rb.linearVelocity.y,
+            0f);
     }
 
     void OnDrawGizmosSelected()
     {
         Gizmos.DrawWireSphere(transform.position, chaseDistance);
         Gizmos.DrawWireSphere(transform.position, attackDistance);
-    }
-
-    private void OnTriggerEnter(Collider other)
-    {
-        if (other.CompareTag("Slide"))
-        {
-           EnterStun();
-        }
     }
 
     public void TakeDamage(float damage)

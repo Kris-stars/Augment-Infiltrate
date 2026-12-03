@@ -1,7 +1,4 @@
 
-using System.Collections;
-using System.Collections.Generic;
-
 using UnityEngine;
 
 public class WallRunning: MonoBehaviour
@@ -9,7 +6,6 @@ public class WallRunning: MonoBehaviour
     [Header("Wallrunning")]
     public LayerMask whatIsWall;
     public LayerMask whatIsGround;
-    public float wallRunForce;
     public float wallJumpUpForce;
     public float wallJumpSideForce;
     public float wallClimbSpeed;
@@ -60,8 +56,11 @@ public class WallRunning: MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (pm.wallRunning)
+        if (pm.wallRunning && !pm.dashing && !pm.activeGrapple)
+        {
             WallRunningMovement();
+        }
+        
     }
 
     private void CheckForWall()
@@ -86,7 +85,7 @@ public class WallRunning: MonoBehaviour
         downwardsRunning = pm.crouchHeld;
 
         // State 1 - Wallrunning
-        if ((wallLeft || wallRight) && verticalInput > 0 && AboveGround() && !exitingWall)
+        if ((wallLeft || wallRight) && verticalInput > 0 && AboveGround() && !exitingWall && !pm.dashing && !pm.activeGrapple)
         {
             if (!pm.wallRunning)
                 StartWallRun();
@@ -145,8 +144,10 @@ public class WallRunning: MonoBehaviour
 
         Vector3 wallForward = Vector3.Cross(wallNormal, transform.up);
 
-        if ((orientation.forward - wallForward).magnitude > (orientation.forward - -wallForward).magnitude)
+        if (Vector3.Dot(orientation.forward, wallForward) < 0f)
+        {
             wallForward = -wallForward;
+        }
 
         // Calculate the current wall-running speed
         float currentWallRunSpeed = sm.GetSpeed(
@@ -179,7 +180,12 @@ public class WallRunning: MonoBehaviour
     private void StopWallRun()
     {
         pm.wallRunning = false;
-        rb.useGravity = true;
+        pm.wallJump = false;
+
+        if (!pm.dashing)
+        {
+            rb.useGravity = true;
+        }
     }
 
     private void WallJump()
@@ -194,7 +200,9 @@ public class WallRunning: MonoBehaviour
 
         // reset y velocity and add force
         rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0f, rb.linearVelocity.z);
+
+        StopWallRun();
+
         rb.AddForce(forceToApply, ForceMode.Impulse);
-        pm.wallJump = false;
     }
 }

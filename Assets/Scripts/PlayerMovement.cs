@@ -12,7 +12,6 @@ public class PlayerMovement : MonoBehaviour
     private float moveSpeed;
     public float walkSpeed;
     public float sprintSpeed;
-    public float slideSpeed;
     public float wallrunSpeed;
 
     //maximum movement speeds
@@ -20,18 +19,9 @@ public class PlayerMovement : MonoBehaviour
     public float maxSprintSpeed;
     public float maxWallrunSpeed;
 
-    private float desiredMoveSpeed;
-    private float lastDesiredMoveSpeed;
-
-    public float speedIncreaseMultiplier;
-    public float slopeIncreaseMultiplier;
-
     public float groundDrag;
 
     [Header("Dashing")] 
-    public float dashSpeed;
-    public float maxDashSpeed;
-    public float dashSpeedChangeFactor;
     public float maxYSpeed; // set by the Dashing script while a dash is active (0 = no limit)
 
     public bool activeGrapple = false;
@@ -57,7 +47,6 @@ public class PlayerMovement : MonoBehaviour
     private float startYScale;
 
     [Header("Ground Check")]
-    public float playerHeight;
     public LayerMask whatIsGround;
 
     public Collider groundBodyCollider;
@@ -81,7 +70,6 @@ public class PlayerMovement : MonoBehaviour
     public Transform orientation;
 
     [HideInInspector] public Vector2 moveInput;
-    [HideInInspector] public bool jumpHeld;
     [HideInInspector] public bool sprintHeld;
 
 
@@ -113,13 +101,11 @@ public class PlayerMovement : MonoBehaviour
 
 
     public bool sliding;
-    //public bool crouching;
     public bool wallRunning = false;
 
     // DASH: momentum handling after a dash ends
     private MovementState lastState;
     private bool keepMomentum;
-    private float speedChangeFactor;
 
 
     private void Start()
@@ -148,6 +134,9 @@ public class PlayerMovement : MonoBehaviour
     public void OnJump()
     {
         // when to jump (still allows holding the button to keep jumping)
+        if (dashing || activeGrapple)
+            return;
+
         if (readyToJump && grounded)
         {
             readyToJump = false;
@@ -156,6 +145,7 @@ public class PlayerMovement : MonoBehaviour
 
             Invoke(nameof(ResetJump), jumpCooldown);
         }
+
         if (wallRunning)
         {
             wallJump = true;
@@ -169,15 +159,6 @@ public class PlayerMovement : MonoBehaviour
         if (value.isPressed)
             sprintHeld = !sprintHeld;
 
-    }
-
-    public void OnCrouch(InputValue value)
-    {
-
-        if (value.isPressed && !sprintHeld && !grounded)
-        {
-            rb.AddForce(Vector3.down * 5f, ForceMode.Impulse);
-        }
     }
 
     public void OnDisc()
@@ -208,12 +189,6 @@ public class PlayerMovement : MonoBehaviour
             grounded = false;
         }
 
-        Debug.DrawRay(
-     (transform.position),
-      Vector3.down * (playerHeight * 0.5f + 0.2f),
-     grounded ? Color.green : Color.red
-    );
-
         // NEW - End grapple momentum when another movement takes over
         if (grappleMomentum)
         {
@@ -232,17 +207,7 @@ public class PlayerMovement : MonoBehaviour
             sprintHeld = false;
 
         // handle drag (no drag while dashing so it doesn't fight the dash force)
-        if (activeGrapple || grappleMomentum)
-        {
-            rb.linearDamping = 0f;
-        }
-        else if (sliding)
-        {
-            rb.linearDamping = 0f;
-        }
-
-        else if (state == MovementState.walking ||
-                 state == MovementState.sprinting)
+        if (!activeGrapple && !grappleMomentum && !sliding && (state == MovementState.walking || state == MovementState.sprinting))
         {
             rb.linearDamping = groundDrag;
         }
@@ -270,164 +235,96 @@ public class PlayerMovement : MonoBehaviour
         if (activeGrapple)
             return;
 
-        // NEW - Momentum-based sliding
-        if (sliding && !dashing && !wallRunning)
+        // Calculate normal movement speed
+        float normalSpeed = speedManager.GetSpeed(
+            walkSpeed, maxWalkSpeed);
+
+        if (crouchHeld)
         {
-            if (lastState != MovementState.sliding)
-            {
-                StopAllCoroutines();
-            }
-
-            state = MovementState.sliding;
-
-            keepMomentum = false;
-            speedChangeFactor = 1f;
-
-            Vector3 flatVelocity = new Vector3(
-                rb.linearVelocity.x,
-                0f,
-                rb.linearVelocity.z);
-
-            moveSpeed = flatVelocity.magnitude;
-            desiredMoveSpeed = moveSpeed;
-
-            lastDesiredMoveSpeed = desiredMoveSpeed;
-            lastState = state;
-
-            return;
+            normalSpeed = speedManager.GetSpeed(
+                crouchSpeed, maxCrouchSpeed);
+        }
+        else if (sprintHeld)
+        {
+            normalSpeed = speedManager.GetSpeed(
+                sprintSpeed, maxSprintSpeed);
         }
 
-
-        if (grounded)
-        {
-            state = MovementState.walking;
-            
-
-            desiredMoveSpeed = speedManager.GetSpeed(
-        walkSpeed, maxWalkSpeed);
-
-            if (crouchHeld)
-            {
-                state = MovementState.crouching;
-                desiredMoveSpeed = speedManager.GetSpeed(
-        crouchSpeed, maxCrouchSpeed);
-            }
-
-            // Mode - Sprinting
-            else if (sprintHeld)
-            {
-                state = MovementState.sprinting;
-               
-
-                desiredMoveSpeed = speedManager.GetSpeed(
-            sprintSpeed, maxSprintSpeed);
-            }
-        }
-
-        // Mode - Dashing
+        // Dashing
         if (dashing)
         {
             state = MovementState.dashing;
-            desiredMoveSpeed = speedManager.GetSpeed(dashSpeed, maxDashSpeed);
-            speedChangeFactor = dashSpeedChangeFactor;
+            keepMomentum = false;
         }
 
-        // Mode - Air
+        // Wall running
         else if (wallRunning)
         {
             state = MovementState.wallrunning;
-            desiredMoveSpeed = speedManager.GetSpeed(
-        wallrunSpeed, maxWallrunSpeed);
+            keepMomentum = false;
+
+            moveSpeed = speedManager.GetSpeed(
+                wallrunSpeed, maxWallrunSpeed);
         }
-        else if (!grounded && !dashing)
+
+        // Sliding
+        else if (sliding)
+        {
+            state = MovementState.sliding;
+            keepMomentum = false;
+
+            Vector3 flatVelocity = rb.linearVelocity;
+            flatVelocity.y = 0f;
+
+            moveSpeed = flatVelocity.magnitude;
+        }
+
+        // Normal grounded movement
+        else if (grounded)
+        {
+            keepMomentum = false;
+            moveSpeed = normalSpeed;
+
+            if (crouchHeld)
+                state = MovementState.crouching;
+
+            else if (sprintHeld)
+                state = MovementState.sprinting;
+
+            else
+                state = MovementState.walking;
+        }
+
+        // Air movement
+        else
         {
             state = MovementState.air;
+
+            // Preserve the speed after an airborne dash
+            if (lastState == MovementState.dashing)
+            {
+                Vector3 flatVelocity = rb.linearVelocity;
+                flatVelocity.y = 0f;
+
+                moveSpeed = Mathf.Max(
+                    flatVelocity.magnitude, normalSpeed);
+
+                keepMomentum = true;
+            }
+
+            // Do not retain an old dash limit during a grapple
+            if (grappleMomentum)
+            {
+                keepMomentum = false;
+            }
+
+            // Normal air movement
+            if (!keepMomentum)
+            {
+                moveSpeed = normalSpeed;
+            }
         }
 
-
-        // DASH: when a dash just ended, smoothly bleed off the dash speed instead of snapping
-        bool desiredMoveSpeedHasChanged = desiredMoveSpeed != lastDesiredMoveSpeed;
-        // While dashing
-        if (dashing)
-        {
-            StopAllCoroutines();
-
-            keepMomentum = false;
-            moveSpeed = desiredMoveSpeed;
-        }
-
-        // When the dash has just finished
-        else if (lastState == MovementState.dashing)
-        {
-            StopAllCoroutines();
-
-            keepMomentum = true;
-
-            // Get the current horizontal speed
-            Vector3 flatVelocity = new Vector3(
-                rb.linearVelocity.x,
-                0f,
-                rb.linearVelocity.z);
-
-            // Keep the speed gained from dashing
-            moveSpeed = Mathf.Max(
-                flatVelocity.magnitude, desiredMoveSpeed);
-        }
-
-        // After dashing, while still in the air
-        if (keepMomentum && !grounded && !wallRunning)
-        {
-            // Keep the dash movement speed limit
-        }
-
-        // After dashing, when landing or wall running
-        else if (keepMomentum)
-        {
-            StopAllCoroutines();
-
-            moveSpeed = desiredMoveSpeed;
-
-            keepMomentum = false;
-            speedChangeFactor = 1f;
-        }
-        else if (lastState == MovementState.sliding && grounded)
-        {
-            StopAllCoroutines();
-
-            moveSpeed = desiredMoveSpeed;
-
-            keepMomentum = false;
-            speedChangeFactor = 1f;
-        }
-        // Immediately set speed when entering or leaving a wall run
-        else if (state == MovementState.wallrunning ||
-                 lastState == MovementState.wallrunning)
-        {
-            StopAllCoroutines();
-
-            moveSpeed = desiredMoveSpeed;
-
-            keepMomentum = false;
-            speedChangeFactor = 1f;
-        }
-
-        // Normal movement speed changes
-        else if (desiredMoveSpeedHasChanged && !dashing)
-        {
-            bool drasticChange =
-                Mathf.Abs(desiredMoveSpeed - lastDesiredMoveSpeed) > 4f
-                && moveSpeed != 0;
-
-            StopAllCoroutines();
-
-            if (drasticChange)
-                StartCoroutine(SmoothlyLerpMoveSpeed());
-            else
-                moveSpeed = desiredMoveSpeed;
-        }
-
-
-        lastDesiredMoveSpeed = desiredMoveSpeed;
         lastState = state;
     }
 
@@ -443,55 +340,19 @@ public class PlayerMovement : MonoBehaviour
         transform.localScale = new Vector3(transform.localScale.x, targetY, transform.localScale.z);
     }
 
-    private IEnumerator SmoothlyLerpMoveSpeed()
-    {
-        // smoothly lerp movementSpeed to desired value
-        float time = 0;
-        float difference = Mathf.Abs(desiredMoveSpeed - moveSpeed);
-        float startValue = moveSpeed;
-
-        // DASH: use the dash change factor when coming out of a dash
-        // (never allow 0: time would never advance and moveSpeed would be stuck forever = no WASD)
-        float boostFactor = Mathf.Max(0.1f, keepMomentum ? speedChangeFactor : speedIncreaseMultiplier);
-
-        while (time < difference)
-        {
-            moveSpeed = Mathf.Lerp(startValue, desiredMoveSpeed, time / difference);
-
-            if (OnSlope())
-            {
-                float slopeAngle = Vector3.Angle(Vector3.up, slopeHit.normal);
-                float slopeAngleIncrease = 1 + (slopeAngle / 90f);
-
-                time += Time.deltaTime * boostFactor * slopeIncreaseMultiplier * slopeAngleIncrease;
-            }
-            else
-                time += Time.deltaTime * boostFactor;
-
-            yield return null;
-        }
-
-        moveSpeed = desiredMoveSpeed;
-        speedChangeFactor = 1f;
-        keepMomentum = false;
-    }
 
     private void MovePlayer()
     {
 
-        if (dashing) return;
-
-        if (sliding) return;
-
-        if (wallRunning) return;
+        if (dashing || sliding || wallRunning || activeGrapple)
+        {
+            return;
+        }
 
         // NEW - Stop moving when grounded with no input
-        if (grounded && moveInput == Vector2.zero && !wallRunning && grappleGroundTimer <= 0f)
+        if (grounded && moveInput == Vector2.zero && grappleGroundTimer <= 0f)
         {
-            rb.linearVelocity = new Vector3(
-                0f,
-                rb.linearVelocity.y,
-                0f);
+            rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
 
             return;
         }
@@ -513,21 +374,18 @@ public class PlayerMovement : MonoBehaviour
             rb.AddForce(moveDirection.normalized * moveSpeed * 10f, ForceMode.Force);
 
         // in air
-        else if (!grounded)
+        else
         {
+            float currentAirMultiplier = airMultiplier;
+
             if (grappleMomentum)
             {
-                rb.AddForce(moveDirection.normalized
-                    * moveSpeed * 10f * airMultiplier
-                    * grappleAirMultiplier,
-                    ForceMode.Force);
+                currentAirMultiplier *= grappleAirMultiplier;
             }
-            else
-            {
-                rb.AddForce(moveDirection.normalized
-                    * moveSpeed * 10f * airMultiplier,
-                    ForceMode.Force);
-            }
+
+            rb.AddForce(moveDirection.normalized
+                * moveSpeed * 10f * currentAirMultiplier,
+                ForceMode.Force);
         }
 
 
@@ -537,16 +395,10 @@ public class PlayerMovement : MonoBehaviour
     {
         if (activeGrapple)
             return;
-
-        // NEW - Keep grapple momentum
-        if (grappleMomentum && !dashing)
+        if ((grappleMomentum || sliding || wallRunning)&& !dashing)
+        {
             return;
-        // NEW - Do not limit sliding speed
-        if (sliding && !dashing)
-            return;
-
-        if (wallRunning && !dashing) // NEW
-            return;
+        }
 
         if (dashing)
         {
@@ -584,9 +436,7 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
-        // DASH: limit y velocity (only active while maxYSpeed is set by a dash)
-        if (maxYSpeed != 0 && rb.linearVelocity.y > maxYSpeed)
-            rb.linearVelocity = new Vector3(rb.linearVelocity.x, maxYSpeed, rb.linearVelocity.z);
+
     }
 
     private void Jump()
@@ -654,14 +504,7 @@ public class PlayerMovement : MonoBehaviour
 
     public bool OnSlope()
     {
-        if (!grounded)
-            return false;
-
-        float angle = Vector3.Angle(
-            Vector3.up, slopeHit.normal);
-
-        return angle > 0.1f &&
-               angle <= maxSlopeAngle;
+        return GetSlopeAngle() > 0.1f;
     }
 
     public float GetSlopeAngle()

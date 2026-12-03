@@ -9,6 +9,7 @@ public class playerCombat : MonoBehaviour
     Animator animator;
     private PlayerMovement pm;
     private Rigidbody rb;
+    private Sliding sliding;
 
 
     [Header("Damage")]
@@ -16,88 +17,108 @@ public class playerCombat : MonoBehaviour
     public float damageMultiplier = 5f;
 
     public bool attacking;
-    public bool blocking;
+
+
+    public float attackDuration = 0.3f;
 
 
     void Start()
     {
         animator = GetComponent<Animator>();
         rb = GetComponent<Rigidbody>();
-
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
         pm = GetComponent<PlayerMovement>();
+        sliding = GetComponent<Sliding>();
     }
     void OnBlock()
     {
         // Trigger the Attack Animation
-        blocking = true;
-        animator.SetTrigger("Block" );
-        
+        animator.SetTrigger("Block");
+
 
 
     }
 
     void OnAttack()
     {
-        // Trigger the Attack Animation
+        if (attacking)
+            return;
+
         animator.SetTrigger("Attack");
+
         attacking = true;
 
+        Invoke(nameof(StopAttack), attackDuration);
+
+    }
+
+    private void StopAttack()
+    {
+        attacking = false;
+    }
+
+    private void DealDamage(EnemyAI enemy)
+    {
+        // Get horizontal player speed
+        Vector3 velocity = rb.linearVelocity;
+        velocity.y = 0f;
+
+        float currentSpeed = velocity.magnitude;
+
+        // Calculate damage using speed
+        float damage = baseDamage +
+            currentSpeed * damageMultiplier;
+
+        // Damage the enemy
+        enemy.TakeDamage(damage);
+
+        Debug.Log("Damage dealt: " + damage);
+
+        // Finish the attack
+        CancelInvoke(nameof(StopAttack));
+        StopAttack();
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        
-        if (other.CompareTag("Enemy"))
+
+        if (!other.CompareTag("Enemy"))
+            return;
+
+        EnemyAI enemy =
+            other.GetComponentInParent<EnemyAI>();
+
+        if (enemy == null)
+            return;
+
+        // Attack damage
+        if (attacking)
         {
-
-
-            if (blocking)
-            {
-               
-                blocking = false;
-            }
-
-            if (attacking)
-            {
-
-                // Get the enemy
-                EnemyAI enemy = other.GetComponentInParent<EnemyAI>();
-
-                if (enemy != null)
-                {
-                    // Get the player's horizontal speed
-                    Vector3 velocity = rb.linearVelocity;
-                    velocity.y = 0f;
-
-                    float currentSpeed = velocity.magnitude;
-
-                    // Calculate damage using player speed
-                    float damage = baseDamage +
-                        currentSpeed * damageMultiplier;
-
-                    // Damage the enemy
-                    enemy.TakeDamage(damage);
-
-                    Debug.Log("Damage dealt: " + damage);
-                }
-
-                attacking = false;
-            }
-            if(pm.sliding)
-            {
-                other.GetComponent<EnemyAI>().currentState = EnemyAI.State.Stuned;
-                
-                pm.sliding = false;
-               
-            }
-
-
+            DealDamage(enemy);
         }
+
+        // Sliding stun
+        if (pm.sliding)
+        {
+            enemy.EnterStun();
+            sliding.StopSlide();
+        }
+
     }
 
+    private void OnTriggerStay(Collider other)
+    {
+        if (!attacking)
+            return;
+
+        if (!other.CompareTag("Enemy"))
+            return;
+
+        EnemyAI enemy =
+            other.GetComponentInParent<EnemyAI>();
+
+        if (enemy == null)
+            return;
+
+        DealDamage(enemy);
+    }
 }

@@ -16,8 +16,8 @@ public class DiscController : MonoBehaviour
 
     [Header("Return Settings")]
     public float returnSpeed = 10f;
-    public float returnArcHeight = 3f;
-    public float minimumReturnTime = 0.25f;
+    public LayerMask recallObstacles;
+
 
     [Header("Enemy Pull")]
     public float pullForce = 3f;
@@ -32,7 +32,6 @@ public class DiscController : MonoBehaviour
     private Rigidbody stuckEnemy;
 
     public bool IsHeld => currentState == DiscState.Held;
-    public bool IsStuck => currentState == DiscState.Stuck;
 
     private void Awake()
     {
@@ -50,14 +49,13 @@ public class DiscController : MonoBehaviour
         // Prevent the disc from colliding with the player.
         Collider[] playerColliders =
             playerTransform.GetComponentsInChildren<Collider>();
-            playerTransform.GetComponentsInChildren<Collider>();
 
         foreach (Collider playerCollider in playerColliders)
         {
             Physics.IgnoreCollision(discCollider, playerCollider);
         }
     }
-    //disc can be seen when it is flying or stuck, but not when it is held or returning
+    // Show or hide the disc.
     private void SetDiscVisible(bool visible)
     {
         foreach (Renderer discRenderer in discRenderers)
@@ -71,8 +69,13 @@ public class DiscController : MonoBehaviour
     {
         currentState = DiscState.Held;
 
-        rb.linearVelocity = Vector3.zero;
-        rb.angularVelocity = Vector3.zero;
+        if (!rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
+        rb.isKinematic = true;
 
         discCollider.enabled = false;
 
@@ -116,6 +119,7 @@ public class DiscController : MonoBehaviour
         currentState = DiscState.Stuck;
 
         rb.linearVelocity = Vector3.zero;
+        rb.angularVelocity = Vector3.zero;
         rb.isKinematic = true;
 
         if (hitObject.CompareTag("Enemy"))
@@ -129,18 +133,6 @@ public class DiscController : MonoBehaviour
                 enemyAI.EnterStun();
             }
 
-
-            // DAMAGE CODE - IMPLEMENT YOUR OWN DAMAGE HERE.
-
-            /*
-            ItemHealth1 enemyHealth =
-                hitObject.GetComponentInParent<ItemHealth1>();
-
-            if (enemyHealth != null)
-            {
-                enemyHealth.Hit(1);
-            }
-            */
         }
 
         // Attach to the enemy's Rigidbody root if possible.
@@ -167,13 +159,14 @@ public class DiscController : MonoBehaviour
                 enemyAI = stuckEnemy.GetComponentInChildren<EnemyAI>();
             }
 
+
             if (enemyAI != null)
             {
                 enemyAI.EnterStun();
             }
 
-            //if (!stuckEnemy.isKinematic)
-            //{
+            if (!stuckEnemy.isKinematic)
+            {
                 Vector3 pullDirection =
                     (player.position - stuckEnemy.position).normalized;
 
@@ -183,8 +176,9 @@ public class DiscController : MonoBehaviour
                     pullDirection * pullForce,
                     ForceMode.VelocityChange
                 );
+            }
 
-            //}
+
         }
 
         StartCoroutine(ReturnToPlayer());
@@ -202,51 +196,64 @@ public class DiscController : MonoBehaviour
         Recall();
     }
 
-    // Return disc using Slerp.
+    public bool IsDiscBlocked()
+    {
+        Vector3 direction =
+            transform.position - throwOrigin.position;
+
+        float distance = direction.magnitude;
+
+        return Physics.Raycast(
+            throwOrigin.position,
+            direction.normalized,
+            Mathf.Max(0f, distance - 0.05f),
+            recallObstacles,
+            QueryTriggerInteraction.Ignore
+        );
+    }
+
+    // Move the disc directly back to the player.
     private IEnumerator ReturnToPlayer()
     {
         currentState = DiscState.Returning;
 
         transform.SetParent(null);
 
-        rb.linearVelocity = Vector3.zero;
-        rb.angularVelocity = Vector3.zero;
+        if (!rb.isKinematic)
+        {
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+        }
+
         rb.isKinematic = true;
 
         discCollider.enabled = false;
 
-        //Remember where the disc started returning.
-        Vector3 startPosition = transform.position;
-
-        //Calculate how long the return should take.
-        float distance = Vector3.Distance(
-            startPosition,
-            throwOrigin.position
-        );
-
-        float duration = Mathf.Max(
-            distance / returnSpeed,
-            minimumReturnTime
-        );
-
-        float elapsedTime = 0f;
-
-        while (elapsedTime < duration)
+        while (Vector3.Distance(
+            transform.position,
+            throwOrigin.position) > 0.05f)
         {
-            elapsedTime += Time.deltaTime;
+            // Stop returning if a wall blocks the path
+            if (IsDiscBlocked())
+            {
+                currentState = DiscState.Stuck;
 
-            float t = Mathf.Clamp01(elapsedTime / duration);
+                discCollider.enabled = true;
 
-            transform.position = Vector3.Slerp(
-                startPosition,
+                stuckEnemy = null;
+
+                yield break;
+            }
+
+            // Continue moving towards the player
+            transform.position = Vector3.MoveTowards(
+                transform.position,
                 throwOrigin.position,
-                t
-            );
+                returnSpeed * Time.deltaTime);
 
             yield return null;
         }
 
-        // Catch the disc.
         SetHeld();
 
         stuckEnemy = null;

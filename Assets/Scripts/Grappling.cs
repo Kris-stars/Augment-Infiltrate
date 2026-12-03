@@ -9,6 +9,7 @@ public class Grappling : MonoBehaviour
     [Header("References")]
     public Transform cam;
     public LayerMask whatIsGrappleable;
+    public LayerMask grappleObstacles;
 
     [Header("Grapple Visuals")]
     public Transform grappleLaunchPoint;
@@ -74,37 +75,14 @@ public class Grappling : MonoBehaviour
 
     private void StartGrapple()
     {
-        if (grappling || grapplingCdTimer > 0f)
-            return;
-
-        if (cam == null)
-        {
-           
-            return;
-        }
-
         RaycastHit hit;
 
-        bool foundPoint = Physics.Raycast(
-            cam.position,
-            cam.forward,
-            out hit,
-            maxGrappleDistance,
-            whatIsGrappleable,
-            QueryTriggerInteraction.Ignore
-        );
-
-        if (!foundPoint)
-        {
-           
+        if (!FindGrapplePoint(out hit))
             return;
-        }
 
         grapplePoint = hit.point;
-        grappling = true;
-        
 
-        // Temporarily disable normal movement controls
+        grappling = true;
         pm.activeGrapple = true;
 
         if (lineCoroutine != null)
@@ -112,7 +90,8 @@ public class Grappling : MonoBehaviour
             StopCoroutine(lineCoroutine);
         }
 
-        lineCoroutine = StartCoroutine(GrappleLineAnimation());
+        lineCoroutine =
+            StartCoroutine(GrappleLineAnimation());
 
     }
 
@@ -157,30 +136,17 @@ public class Grappling : MonoBehaviour
 
     public void StopGrapple()
     {
-        
+
         if (!grappling)
             return;
 
-        CancelInvoke(nameof(ExecuteGrapple));
-
         grappling = false;
-        
 
         pm.activeGrapple = false;
 
         grapplingCdTimer = grapplingCd;
 
-       
-    }
 
-    public bool IsGrappling()
-    {
-        return grappling;
-    }
-
-    public Vector3 GetGrapplePoint()
-    {
-        return grapplePoint;
     }
 
     private IEnumerator GrappleLineAnimation()
@@ -244,20 +210,38 @@ public class Grappling : MonoBehaviour
         lineCoroutine = null;
     }
 
-    public bool CanGrapple()
+    private bool FindGrapplePoint(out RaycastHit hit)
     {
-        if (cam == null)
-            return false;
+        hit = default;
 
-        if (grappling || grapplingCdTimer > 0f)
+        if (cam == null || grappling ||
+            grapplingCdTimer > 0f || pm.dashing)
+        {
             return false;
+        }
 
-        return Physics.Raycast(
+        // Detect grapple surfaces and obstacles
+        if (Physics.Raycast(
             cam.position,
             cam.forward,
+            out hit,
             maxGrappleDistance,
-            whatIsGrappleable,
-            QueryTriggerInteraction.Ignore
-        );
+            whatIsGrappleable | grappleObstacles,
+            QueryTriggerInteraction.Ignore))
+        {
+            // Check whether the first object hit
+            // is actually grappleable
+            return (whatIsGrappleable.value &
+                (1 << hit.collider.gameObject.layer)) != 0;
+        }
+
+        return false;
+    }
+
+    public bool CanGrapple()
+    {
+        RaycastHit hit;
+
+        return FindGrapplePoint(out hit);
     }
 }

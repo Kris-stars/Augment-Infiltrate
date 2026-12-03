@@ -33,9 +33,6 @@ public class Dashing : MonoBehaviour
     private bool canDash = true;
 
 
-
-    private Vector3 delayedForceToApply;
-
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
@@ -62,46 +59,44 @@ public class Dashing : MonoBehaviour
 
     private void Dash()
     {
+
+        if (pm.dashing || pm.activeGrapple) return;
+
         if (dashCdTimer > 0) return;
 
-        // Stop the player from dashing again
         if (!canDash) return;
 
-        // Use up the available dash
         canDash = false;
 
-        Transform forwardT = (useCameraForward && playerCam != null) ? playerCam : orientation;
-
+        Transform forwardT =
+            (useCameraForward && playerCam != null)
+            ? playerCam : orientation;
 
         dashCdTimer = dashCd;
 
         Vector3 direction = GetDirection(forwardT);
-        float currentDashForce = speedManager.GetSpeed(
-    dashForce, maxDashForce);
 
-        // CHANGED - Use the calculated force
+        float currentDashForce = speedManager.GetSpeed(
+            dashForce, maxDashForce);
+
         Vector3 forceToApply = direction * currentDashForce
             + orientation.up * dashUpwardForce;
 
         pm.dashing = true;
         pm.maxYSpeed = maxDashYSpeed;
 
-        if (disableGravity)
-            rb.useGravity = false;
+        rb.useGravity = !disableGravity;
 
-        delayedForceToApply = forceToApply;
-        Invoke(nameof(DelayedDashForce), 0.025f);
+        // Reset existing momentum if enabled
+        if (resetVel)
+        {
+            rb.linearVelocity = Vector3.zero;
+        }
+
+        // Apply the dash force immediately
+        rb.AddForce(forceToApply, ForceMode.Impulse);
 
         Invoke(nameof(ResetDash), dashDuration);
-    }
-
-    private void DelayedDashForce()
-    {
-        if (resetVel)
-            rb.linearVelocity = Vector3.zero;
-
-        rb.AddForce(delayedForceToApply, ForceMode.Impulse);
-        
     }
 
     private void ResetDash()
@@ -109,25 +104,21 @@ public class Dashing : MonoBehaviour
         pm.dashing = false;
         pm.maxYSpeed = 0;
 
-        if (disableGravity)
-            rb.useGravity = true;
+        rb.useGravity = true;
     }
 
     private Vector3 GetDirection(Transform forwardT)
     {
-        float horizontalInput = pm.moveInput.x;
-        float verticalInput = pm.moveInput.y;
+        // Dash forward if directional dashing is disabled
+        // or the player is not pressing a movement key
+        if (!allowAllDirections || pm.moveInput == Vector2.zero)
+        {
+            return forwardT.forward;
+        }
 
-        Vector3 direction;
-
-        if (allowAllDirections)
-            direction = forwardT.forward * verticalInput + forwardT.right * horizontalInput;
-        else
-            direction = forwardT.forward;
-
-        // no input -> dash forward
-        if (horizontalInput == 0 && verticalInput == 0)
-            direction = forwardT.forward;
+        Vector3 direction =
+            forwardT.forward * pm.moveInput.y +
+            forwardT.right * pm.moveInput.x;
 
         return direction.normalized;
     }

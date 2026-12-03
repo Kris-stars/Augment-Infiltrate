@@ -6866,6 +6866,11 @@ PrefabInstance:
       objectReference: {fileID: 457076405}
     - target: {fileID: 7502796637764603138, guid: 297f0ac26a374564a8115758b0922a97,
         type: 3}
+      propertyPath: lookingAngle
+      value: 15
+      objectReference: {fileID: 0}
+    - target: {fileID: 7502796637764603138, guid: 297f0ac26a374564a8115758b0922a97,
+        type: 3}
       propertyPath: discRecallLine
       value: 
       objectReference: {fileID: 1949062543}

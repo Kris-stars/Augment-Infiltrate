@@ -1,20 +1,3 @@
-//using UnityEngine;
-
-//public class Bulletlife : MonoBehaviour
-//{
-//    private void OnTriggerEnter(Collider other)
-//    {
-//        if (other.CompareTag("Player"))
-//        {
-//            Destroy(gameObject);
-//        }
-//        if (other.CompareTag("Block"))
-//        {
-//            Destroy(gameObject);
-//            Debug.Log("Bullet hit a block and was destroyed.");
-//        }
-//    }
-//}
 
 using UnityEngine;
 

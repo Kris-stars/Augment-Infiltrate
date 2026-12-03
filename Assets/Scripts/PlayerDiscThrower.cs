@@ -10,8 +10,6 @@ public class PlayerDiscThrower : MonoBehaviour
     [Header("Recall")]
     public float lookingAngle = 45f;
 
-    public LayerMask recallObstacles;
-
     [Header("Recall Visuals")]
     public LineRenderer discRecallLine;
 
@@ -85,28 +83,6 @@ public class PlayerDiscThrower : MonoBehaviour
         return angle <= lookingAngle;
     }
 
-    private bool IsDiscBlocked()
-    {
-        if (disc == null)
-            return true;
-
-        Vector3 start = throwOrigin.position;
-
-        Vector3 direction =
-            disc.transform.position - start;
-
-        float distance = direction.magnitude;
-
-        // Check whether a wall is between us and the disc
-        return Physics.Raycast(
-            start,
-            direction.normalized,
-            Mathf.Max(0f, distance - 0.05f),
-            recallObstacles,
-            QueryTriggerInteraction.Ignore
-        );
-    }
-
     public bool CanRecallDisc()
     {
         if (disc == null)
@@ -122,7 +98,7 @@ public class PlayerDiscThrower : MonoBehaviour
         if (!IsLookingAtDisc())
             return false;
 
-        if (IsDiscBlocked())
+        if (disc.IsDiscBlocked())
             return false;
 
         return true;
