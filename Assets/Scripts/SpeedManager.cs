@@ -71,6 +71,16 @@ public class SpeedManager : MonoBehaviour
         boostTimer = boostDelay;
     }
 
+    public void TakeHit(float boostLoss)
+    {
+        speedBoost -= boostLoss;
+
+        if (speedBoost < 0f)
+        {
+            speedBoost = 0f;
+        }
+    }
+
     // Calculate the current movement speed
     public float GetSpeed(float minSpeed, float maxSpeed)
     {

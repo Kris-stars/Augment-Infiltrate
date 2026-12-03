@@ -25,6 +25,9 @@ public class EnemyAI : MonoBehaviour
     public float windUpTime = 2f;      // how long the enemy winds up before hitting
     public float stunCooldown = 5f;    // how long the enemy stays stunned
 
+    [Range(0f, 1f)]
+    public float meleeBoostLoss = 0.1f;
+
     [Header("Health")]
     public float maxHealth = 100f;
     public float currentHealth;
@@ -58,7 +61,7 @@ public class EnemyAI : MonoBehaviour
         rb.freezeRotation = true;
         layerMask = LayerMask.GetMask("Block");
         meshRenderer = rb.GetComponent<MeshRenderer>();
-        sm = player.GetComponent<SpeedManager>();
+        sm = player.GetComponentInParent<SpeedManager>();
 
         currentHealth = maxHealth;
     }
@@ -281,6 +284,12 @@ public class EnemyAI : MonoBehaviour
                 windingUp = false;
 
                 
+
+                sm.TakeHit(meleeBoostLoss);
+
+                
+               
+
                 Debug.Log("Enemy attacked the player!");
 
                 attackTimer = attackCooldown;

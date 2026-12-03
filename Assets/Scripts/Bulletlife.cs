@@ -4,6 +4,8 @@ using UnityEngine;
 public class Bulletlife : MonoBehaviour
 {
     public float reflectSpeedMultiplier = 1.5f; // bounced bullets go a bit faster
+    [Range(0f, 1f)]
+    public float bulletBoostLoss = 0.1f;
     private Rigidbody rb;
     private bool reflected = false;
 
@@ -11,6 +13,7 @@ public class Bulletlife : MonoBehaviour
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        
     }
 
     private void OnTriggerEnter(Collider other)
@@ -18,8 +21,13 @@ public class Bulletlife : MonoBehaviour
         // Hit the player (only before it's been blocked)
         if (!reflected && other.CompareTag("Player"))
         {
-            Debug.Log("Player hit!");
-            // TODO: damage the player here
+            SpeedManager sm = other.GetComponentInParent<SpeedManager>();
+            sm.TakeHit(bulletBoostLoss);
+
+            
+
+            
+
             Destroy(gameObject);
             return;
         }

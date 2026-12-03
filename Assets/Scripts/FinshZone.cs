@@ -2,14 +2,13 @@ using UnityEngine;
 
 public class FinshZone : MonoBehaviour
 {
-    public PlayerMovement playersTimer;
+    public GameManager gameManager;
 
     private void OnTriggerEnter(Collider other)
     {
         if (other.CompareTag("Player"))
         {
-            playersTimer.StopTimer();
-
+            gameManager.LevelComplete();
         }
     }
 }

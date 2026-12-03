@@ -563,4 +563,16 @@ public class PlayerMovement : MonoBehaviour
     {
         timerRunning = false;
     }
+
+    // Return the player's completion time
+    public string GetCompletionTime()
+    {
+        int minutes = (int)(timer / 60);
+        int seconds = (int)(timer % 60);
+        int milliseconds = (int)((timer % 1) * 1000);
+
+        return minutes.ToString("00") + ":" +
+               seconds.ToString("00") + "." +
+               milliseconds.ToString("000");
+    }
 }
