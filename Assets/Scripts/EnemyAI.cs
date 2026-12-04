@@ -15,6 +15,7 @@ public class EnemyAI : MonoBehaviour
     [Header("References")]
     public Transform[] patrolPoints;
     public Transform player;
+    public Animator animator;
 
     [Header("Settings")]
     public float patrolSpeed = 2f;
@@ -39,6 +40,9 @@ public class EnemyAI : MonoBehaviour
     private float attackTimer = 0f;
     private float windUpTimer = 0f;
     private float stunTimer = 0f;
+
+    public float attackAnimationDuration = 0.6f;
+    private float attackAnimationTimer = 0f;
 
     Rigidbody rb;
     LayerMask layerMask;
@@ -104,6 +108,7 @@ public class EnemyAI : MonoBehaviour
         }
 
         attackTimer -= Time.fixedDeltaTime;
+        UpdateAnimation();
 
         // Check for a block during an attack
         if (currentState != State.Attack || !windingUp)
@@ -401,5 +406,30 @@ public class EnemyAI : MonoBehaviour
         Debug.Log("Enemy killed!");
 
         Destroy(gameObject);
+    }
+
+    private void UpdateAnimation()
+    {
+        // Get horizontal movement speed
+        Vector3 velocity = rb.linearVelocity;
+        velocity.y = 0f;
+
+        // Enemy is standing still
+        if (velocity.magnitude < 0.1f)
+        {
+            animator.SetInteger("Movement", 0);
+        }
+
+        // Enemy is patrolling
+        else if (currentState == State.Patrol)
+        {
+            animator.SetInteger("Movement", 1);
+        }
+
+        // Enemy is chasing or moving during combat
+        else
+        {
+            animator.SetInteger("Movement", 2);
+        }
     }
 }
