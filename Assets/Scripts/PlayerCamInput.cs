@@ -5,6 +5,14 @@ using UnityEngine.InputSystem;
 
 public class PlayerCamInput : MonoBehaviour
 {
+    [Header("Wall Run Camera Tilt")]
+    public PlayerMovement pm;
+    public WallRunning wr;
+
+    public float tiltAmount = 15f;
+    public float tiltSpeed = 5f;
+
+    private float currentTilt;
 
     [Header("Sensitivity")]
     public float sensX = 12f;
@@ -41,8 +49,31 @@ public class PlayerCamInput : MonoBehaviour
         // can't look more than straight up / straight down
         xRotation = Mathf.Clamp(xRotation, -90f, 90f);
 
-        // rotate camera and orientation
-        transform.rotation = Quaternion.Euler(xRotation, yRotation, 0);
+        float targetTilt = 0f;
+
+        // Tilt the camera while wall running
+        if (pm.wallRunning)
+        {
+            if (wr.wallRight)
+            {
+                targetTilt = tiltAmount;
+            }
+            else if (wr.wallLeft)
+            {
+                targetTilt = -tiltAmount;
+            }
+        }
+
+        // Smoothly change the camera tilt
+        currentTilt = Mathf.Lerp(
+            currentTilt,
+            targetTilt,
+            Time.deltaTime * tiltSpeed);
+
+        // Rotate the camera
+        transform.rotation = Quaternion.Euler(
+            xRotation, yRotation, currentTilt);
+
         orientation.rotation = Quaternion.Euler(0, yRotation, 0);
     }
 }

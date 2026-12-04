@@ -301,7 +301,7 @@ public class PlayerMovement : MonoBehaviour
             state = MovementState.air;
 
             // Preserve the speed after an airborne dash
-            if (lastState == MovementState.dashing)
+            if (lastState == MovementState.dashing || lastState == MovementState.sliding)
             {
                 Vector3 flatVelocity = rb.linearVelocity;
                 flatVelocity.y = 0f;

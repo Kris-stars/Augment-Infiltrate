@@ -17,13 +17,14 @@ public class EnemyAI : MonoBehaviour
     public Transform player;
     public Animator animator;
 
+
     [Header("Settings")]
     public float patrolSpeed = 2f;
     public float chaseSpeed = 4f;
     public float chaseDistance = 8f;
     public float attackDistance = 1.5f;
-    public float attackCooldown = 3f;
-    public float windUpTime = 2f;      // how long the enemy winds up before hitting
+    public float attackCooldown = 0.6f;
+    public float windUpTime = 0.5f;     // how long the enemy winds up before hitting
     public float stunCooldown = 5f;    // how long the enemy stays stunned
 
     [Range(0f, 1f)]
@@ -40,9 +41,6 @@ public class EnemyAI : MonoBehaviour
     private float attackTimer = 0f;
     private float windUpTimer = 0f;
     private float stunTimer = 0f;
-
-    public float attackAnimationDuration = 0.6f;
-    private float attackAnimationTimer = 0f;
 
     Rigidbody rb;
     LayerMask layerMask;
@@ -243,6 +241,9 @@ public class EnemyAI : MonoBehaviour
         bulletTimer -= Time.deltaTime;
         if (bulletTimer <= 0f)
         {
+
+            animator.SetTrigger("Attack");
+
             // aim straight at the player from the gun
             Vector3 dir = (player.position - firePoint.position).normalized;
 
@@ -288,18 +289,15 @@ public class EnemyAI : MonoBehaviour
                 // Wind up finished without being blocked -> do the attack
                 windingUp = false;
 
-                
+                animator.SetTrigger("Attack");
+
 
                 sm.TakeHit(meleeBoostLoss);
 
-                
-               
-
-                Debug.Log("Enemy attacked the player!");
 
                 attackTimer = attackCooldown;
 
-                meshRenderer.material.color = Color.blue;
+               
             }
         }
         else if (attackTimer <= 0f)
@@ -308,7 +306,7 @@ public class EnemyAI : MonoBehaviour
             windingUp = true;
             windUpTimer = windUpTime;
             meshRenderer.material.color = Color.yellow;
-            Debug.Log("Enemy is winding up...");
+
         }
     }
 
@@ -320,7 +318,7 @@ public class EnemyAI : MonoBehaviour
 
         if (stunTimer <= 0f)
         {
-            Debug.Log("Enemy recovered from stun!");
+
             currentState = State.Patrol;
         }
     }
@@ -372,7 +370,7 @@ public class EnemyAI : MonoBehaviour
         // Remove health
         currentHealth -= damage;
 
-        Debug.Log("Enemy health: " + currentHealth);
+
 
         // Check if the enemy has died
         if (currentHealth <= 0f)
@@ -389,6 +387,13 @@ public class EnemyAI : MonoBehaviour
         isDead = true;
         currentHealth = 0f;
 
+        StopMovement();
+
+        // Play death animation
+        animator.ResetTrigger("Attack");
+
+        animator.SetInteger("Movement", 4);
+
         if (returnDisc)
         {
             DiscController disc = GetComponentInChildren<DiscController>();
@@ -398,38 +403,39 @@ public class EnemyAI : MonoBehaviour
                 disc.ReturnAfterEnemyDeath();
             }
         }
+
         if (sm != null)
         {
             sm.AddKill();
         }
+        GetComponent<CapsuleCollider>().enabled = false;
+        rb.isKinematic = true;
 
-        Debug.Log("Enemy killed!");
 
-        Destroy(gameObject);
+
+        Destroy(gameObject, 2f);
     }
 
     private void UpdateAnimation()
     {
-        // Get horizontal movement speed
-        Vector3 velocity = rb.linearVelocity;
-        velocity.y = 0f;
 
-        // Enemy is standing still
-        if (velocity.magnitude < 0.1f)
+        if (currentState == State.Stuned)
         {
-            animator.SetInteger("Movement", 0);
+            animator.SetInteger("Movement", 3);
         }
-
-        // Enemy is patrolling
-        else if (currentState == State.Patrol)
-        {
-            animator.SetInteger("Movement", 1);
-        }
-
-        // Enemy is chasing or moving during combat
-        else
+        else if (currentState == State.Chase)
         {
             animator.SetInteger("Movement", 2);
         }
+        else if (currentState == State.Patrol && patrolPoints.Length > 1)
+        {
+            animator.SetInteger("Movement", 1);
+        }
+        else
+        {
+            animator.SetInteger("Movement", 0);
+        }
     }
+
+
 }
