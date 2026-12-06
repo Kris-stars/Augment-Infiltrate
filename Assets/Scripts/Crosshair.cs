@@ -9,7 +9,7 @@ public class Crosshair : MonoBehaviour
     public TextMeshProUGUI crosshairText;
 
     [Header("Colours")]
-    public Color normalColour = Color.white;
+    public Color normalColour = Color.red;
     public Color grappleColour = Color.cyan;
     public Color discColour = Color.yellow;
 
