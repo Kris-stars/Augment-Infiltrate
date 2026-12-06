@@ -46,7 +46,9 @@ public class Grappling : MonoBehaviour
     private Vector3 grapplePoint;
 
     private bool grappling;
- 
+
+    public Animator armsAnimator;
+
 
 
     private void Start()
@@ -84,6 +86,8 @@ public class Grappling : MonoBehaviour
 
         grappling = true;
         pm.activeGrapple = true;
+
+        armsAnimator.SetTrigger("Grapple");
 
         if (lineCoroutine != null)
         {

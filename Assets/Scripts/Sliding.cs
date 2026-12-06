@@ -9,6 +9,8 @@ public class Sliding : MonoBehaviour
     private PlayerMovement pm;
     Animator animator;
 
+    public ParticleSystem slideParticles;
+
     [Header("Sliding")]
     public float slideDeceleration = 5f;
     public float minSlideSpeed = 2f;
@@ -21,6 +23,24 @@ public class Sliding : MonoBehaviour
         pm = GetComponent<PlayerMovement>();
         animator = GetComponent<Animator>();
 
+    }
+
+    private void Update()
+    {
+        if (pm.sliding && pm.IsGrounded && !pm.dashing)
+        {
+            if (!slideParticles.isPlaying)
+            {
+                slideParticles.Play();
+            }
+        }
+        else
+        {
+            if (slideParticles.isPlaying)
+            {
+                slideParticles.Stop();
+            }
+        }
     }
 
     public void OnCrouch(InputValue value)

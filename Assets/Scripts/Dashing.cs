@@ -10,6 +10,7 @@ public class Dashing : MonoBehaviour
     public Transform playerCam;
 
 
+
     Rigidbody rb;
     PlayerMovement pm;
     SpeedManager speedManager;
@@ -84,6 +85,7 @@ public class Dashing : MonoBehaviour
 
         pm.dashing = true;
         pm.maxYSpeed = maxDashYSpeed;
+
 
         rb.useGravity = !disableGravity;
 

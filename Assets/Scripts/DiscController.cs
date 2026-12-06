@@ -31,6 +31,18 @@ public class DiscController : MonoBehaviour
 
     private Rigidbody stuckEnemy;
 
+    [Header("Disc Effects")]
+    public TrailRenderer discTrail;
+    public GameObject ghostPrefab;
+    public Transform discModel;
+
+    public float ghostInterval = 0.05f;
+    public float ghostLifetime = 0.3f;
+
+    private float ghostTimer;
+
+
+
     public bool IsHeld => currentState == DiscState.Held;
 
     private void Awake()
@@ -53,6 +65,36 @@ public class DiscController : MonoBehaviour
         foreach (Collider playerCollider in playerColliders)
         {
             Physics.IgnoreCollision(discCollider, playerCollider);
+        }
+    }
+
+    private void Update()
+    {
+        if (currentState == DiscState.Flying ||
+            currentState == DiscState.Returning)
+        {
+            discTrail.emitting = true;
+
+            ghostTimer -= Time.deltaTime;
+
+            if (ghostTimer <= 0f)
+            {
+                GameObject ghost = Instantiate(
+                    ghostPrefab,
+                    discModel.position,
+                    discModel.rotation);
+
+                ghost.transform.localScale = discModel.lossyScale;
+
+                Destroy(ghost, ghostLifetime);
+
+                ghostTimer = ghostInterval;
+            }
+        }
+        else
+        {
+            discTrail.emitting = false;
+            ghostTimer = 0f;
         }
     }
     // Show or hide the disc.
@@ -116,11 +158,14 @@ public class DiscController : MonoBehaviour
     // Stick disc to the object it hits.
     private void StickToObject(GameObject hitObject)
     {
+
         currentState = DiscState.Stuck;
 
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
         rb.isKinematic = true;
+
+
 
         if (hitObject.CompareTag("Enemy"))
         {

@@ -85,6 +85,10 @@ public class PlayerMovement : MonoBehaviour
 
     Rigidbody rb;
 
+    [Header("Arm Animations")]
+    public Animator armsAnimator;
+    public WallRunning wr;
+
     public MovementState state;
     public enum MovementState
     {
@@ -168,10 +172,12 @@ public class PlayerMovement : MonoBehaviour
 
         if (discThrower.IsDiscHeld())
         {
+            armsAnimator.SetTrigger("Attack");
             discThrower.ThrowDisc();
         }
         else
         {
+            armsAnimator.SetTrigger("Grapple");
             discThrower.RecallDisc();
         }
     }
@@ -200,7 +206,7 @@ public class PlayerMovement : MonoBehaviour
 
         StateHandler();
         SpeedControl();
-        
+        UpdateArmAnimations();
         UpdateScale();
 
         if (crouchHeld || moveInput == Vector2.zero)
@@ -574,5 +580,41 @@ public class PlayerMovement : MonoBehaviour
         return minutes.ToString("00") + ":" +
                seconds.ToString("00") + "." +
                milliseconds.ToString("000");
+    }
+
+    private void UpdateArmAnimations()
+    {
+
+        // Wall running animations
+        if (wallRunning && wr.wallRight)
+        {
+            armsAnimator.SetInteger("WallRun", 2);
+        }
+        else if (wallRunning && wr.wallLeft)
+        {
+            armsAnimator.SetInteger("WallRun", 1);
+        }
+        else
+        {
+            armsAnimator.SetInteger("WallRun", 0);
+        }
+        armsAnimator.SetBool("Air", state == MovementState.air);
+
+        if (moveInput == Vector2.zero)
+        {
+            armsAnimator.SetInteger("Movement", 0);
+        }
+        else if (state == MovementState.sprinting)
+        {
+            armsAnimator.SetInteger("Movement", 2);
+        }
+        else if (state == MovementState.walking)
+        {
+            armsAnimator.SetInteger("Movement", 1);
+        }
+        else
+        {
+            armsAnimator.SetInteger("Movement", 0);
+        }
     }
 }

@@ -10,6 +10,7 @@ public class playerCombat : MonoBehaviour
     private PlayerMovement pm;
     private Rigidbody rb;
     private Sliding sliding;
+    public Animator armsAnimator;
 
 
     [Header("Damage")]
@@ -33,6 +34,7 @@ public class playerCombat : MonoBehaviour
     {
         // Trigger the Attack Animation
         animator.SetTrigger("Block");
+        armsAnimator.SetTrigger("Block");
 
 
 
@@ -44,6 +46,7 @@ public class playerCombat : MonoBehaviour
             return;
 
         animator.SetTrigger("Attack");
+        armsAnimator.SetTrigger("Attack");
 
         attacking = true;
 

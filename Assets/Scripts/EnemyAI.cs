@@ -57,6 +57,9 @@ public class EnemyAI : MonoBehaviour
     private float bulletTimer = 0f;
     public float minimumShootDistance = 5f;
 
+    [Header("Enemy Effects")]
+    public ParticleSystem hitParticles;
+
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
@@ -370,6 +373,7 @@ public class EnemyAI : MonoBehaviour
         // Remove health
         currentHealth -= damage;
 
+        hitParticles.Play();
 
 
         // Check if the enemy has died
