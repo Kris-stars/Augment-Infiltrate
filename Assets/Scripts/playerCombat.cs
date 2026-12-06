@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// controls player attacks blocking and damage
 public class playerCombat : MonoBehaviour
 {
 
@@ -22,7 +23,13 @@ public class playerCombat : MonoBehaviour
 
     public float attackDuration = 0.3f;
 
+    [Header("Combat Sounds")]
+    public AudioClip attackSound;
+    public AudioClip blockSound;
+    public AudioClip enemyHitSound;
 
+
+    // get the player components
     void Start()
     {
         animator = GetComponent<Animator>();
@@ -30,16 +37,19 @@ public class playerCombat : MonoBehaviour
         pm = GetComponent<PlayerMovement>();
         sliding = GetComponent<Sliding>();
     }
+    // block and play the animations and sound
     void OnBlock()
     {
-        // Trigger the Attack Animation
+        // play the block animation
         animator.SetTrigger("Block");
         armsAnimator.SetTrigger("Block");
+        pm.audioSource.PlayOneShot(blockSound);
 
 
 
     }
 
+    // start an attack if not already attacking
     void OnAttack()
     {
         if (attacking)
@@ -47,40 +57,44 @@ public class playerCombat : MonoBehaviour
 
         animator.SetTrigger("Attack");
         armsAnimator.SetTrigger("Attack");
+        pm.audioSource.PlayOneShot(attackSound);
 
         attacking = true;
 
+        // stop the attack after its duration
         Invoke(nameof(StopAttack), attackDuration);
 
     }
 
+    // end the current attack
     private void StopAttack()
     {
         attacking = false;
     }
 
+    // calculate and apply damage to an enemy
     private void DealDamage(EnemyAI enemy)
     {
-        // Get horizontal player speed
+        // get horizontal player speed
         Vector3 velocity = rb.linearVelocity;
         velocity.y = 0f;
 
         float currentSpeed = velocity.magnitude;
 
-        // Calculate damage using speed
+        // calculate damage using speed
         float damage = baseDamage +
             currentSpeed * damageMultiplier;
 
-        // Damage the enemy
+        // damage the enemy
         enemy.TakeDamage(damage);
+        pm.audioSource.PlayOneShot(enemyHitSound);
 
-        Debug.Log("Damage dealt: " + damage);
-
-        // Finish the attack
+        // finish the attack
         CancelInvoke(nameof(StopAttack));
         StopAttack();
     }
 
+    // check for enemies entering the player trigger
     private void OnTriggerEnter(Collider other)
     {
 
@@ -93,13 +107,13 @@ public class playerCombat : MonoBehaviour
         if (enemy == null)
             return;
 
-        // Attack damage
+        // attack damage
         if (attacking)
         {
             DealDamage(enemy);
         }
 
-        // Sliding stun
+        // sliding stun
         if (pm.sliding)
         {
             enemy.EnterStun();
@@ -108,6 +122,7 @@ public class playerCombat : MonoBehaviour
 
     }
 
+    // check for enemies already inside the trigger
     private void OnTriggerStay(Collider other)
     {
         if (!attacking)
@@ -125,3 +140,6 @@ public class playerCombat : MonoBehaviour
         DealDamage(enemy);
     }
 }
+
+
+

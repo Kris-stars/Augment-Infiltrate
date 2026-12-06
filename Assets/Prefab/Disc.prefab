@@ -135,6 +135,7 @@ MonoBehaviour:
   discModel: {fileID: 1194602532751986689}
   ghostInterval: 0.05
   ghostLifetime: 0.3
+  impactSound: {fileID: 8300000, guid: 545d01dc56157074c8c5501d2651ed06, type: 3}
 --- !u!54 &-5128915323639491589
 Rigidbody:
   m_ObjectHideFlags: 0

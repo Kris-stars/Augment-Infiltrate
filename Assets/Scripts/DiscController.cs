@@ -1,8 +1,10 @@
 using UnityEngine;
 using System.Collections;
 
+// controls the disc movement and states
 public class DiscController : MonoBehaviour
 {
+    // possible states of the disc
     public enum DiscState
     {
         Held,
@@ -42,9 +44,11 @@ public class DiscController : MonoBehaviour
     private float ghostTimer;
 
 
-
+    [Header("Disc Audio")]
+    public AudioClip impactSound;
     public bool IsHeld => currentState == DiscState.Held;
 
+    // get the disc components
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
@@ -53,12 +57,13 @@ public class DiscController : MonoBehaviour
         discRenderers = GetComponentsInChildren<Renderer>(true);
     }
 
+    // set up the disc and its player references
     public void Initialise(Transform playerTransform,
                            Transform origin)
     {
         player = playerTransform;
         throwOrigin = origin;
-        // Prevent the disc from colliding with the player.
+        // prevent the disc from colliding with the player
         Collider[] playerColliders =
             playerTransform.GetComponentsInChildren<Collider>();
 
@@ -68,6 +73,7 @@ public class DiscController : MonoBehaviour
         }
     }
 
+    // update the disc trail and ghost effects
     private void Update()
     {
         if (currentState == DiscState.Flying ||
@@ -75,10 +81,12 @@ public class DiscController : MonoBehaviour
         {
             discTrail.emitting = true;
 
+            // count down to the next ghost
             ghostTimer -= Time.deltaTime;
 
             if (ghostTimer <= 0f)
             {
+                // spawn a ghost at the disc model
                 GameObject ghost = Instantiate(
                     ghostPrefab,
                     discModel.position,
@@ -86,6 +94,7 @@ public class DiscController : MonoBehaviour
 
                 ghost.transform.localScale = discModel.lossyScale;
 
+                // remove the ghost after its lifetime
                 Destroy(ghost, ghostLifetime);
 
                 ghostTimer = ghostInterval;
@@ -93,11 +102,12 @@ public class DiscController : MonoBehaviour
         }
         else
         {
+            // stop the effects when the disc is not moving
             discTrail.emitting = false;
             ghostTimer = 0f;
         }
     }
-    // Show or hide the disc.
+    // show or hide the disc
     private void SetDiscVisible(bool visible)
     {
         foreach (Renderer discRenderer in discRenderers)
@@ -106,11 +116,12 @@ public class DiscController : MonoBehaviour
         }
     }
 
-    // Attach disc to player.
+    // attach disc to player
     public void SetHeld()
     {
         currentState = DiscState.Held;
 
+        // stop any remaining movement
         if (!rb.isKinematic)
         {
             rb.linearVelocity = Vector3.zero;
@@ -119,6 +130,7 @@ public class DiscController : MonoBehaviour
 
         rb.isKinematic = true;
 
+        // disable collisions while held
         discCollider.enabled = false;
 
         transform.SetParent(throwOrigin);
@@ -128,13 +140,15 @@ public class DiscController : MonoBehaviour
         SetDiscVisible(false);
     }
 
-    // Throw disc.
+    // throw disc
     public void Throw(Vector3 direction, float speed)
     {
         currentState = DiscState.Flying;
 
+        // detach the disc from the player
         transform.SetParent(null);
 
+        // enable physics and launch the disc
         rb.isKinematic = false;
         rb.linearVelocity = direction.normalized * speed;
 
@@ -142,7 +156,7 @@ public class DiscController : MonoBehaviour
         SetDiscVisible(true);
     }
 
-    // Detect wall and enemy collisions.
+    // detect wall and enemy collisions
     private void OnCollisionEnter(Collision collision)
     {
         if (currentState != DiscState.Flying)
@@ -155,21 +169,27 @@ public class DiscController : MonoBehaviour
         }
     }
 
-    // Stick disc to the object it hits.
+    // stick disc to the object it hits
     private void StickToObject(GameObject hitObject)
     {
 
         currentState = DiscState.Stuck;
 
+        // play the impact sound at the disc
+        AudioSource.PlayClipAtPoint(impactSound,
+    transform.position, 0.7f);
+
+        // stop the disc moving and spinning
         rb.linearVelocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
         rb.isKinematic = true;
 
 
 
+        // stun the enemy if the disc hits one
         if (hitObject.CompareTag("Enemy"))
         {
-            
+
             stuckEnemy = hitObject.GetComponentInParent<Rigidbody>();
             EnemyAI enemyAI = hitObject.GetComponentInParent<EnemyAI>();
 
@@ -180,7 +200,7 @@ public class DiscController : MonoBehaviour
 
         }
 
-        // Attach to the enemy's Rigidbody root if possible.
+        // attach to the enemy's rigidbody root if possible
         Transform attachment = stuckEnemy != null
             ? stuckEnemy.transform
             : hitObject.transform;
@@ -188,9 +208,10 @@ public class DiscController : MonoBehaviour
         transform.SetParent(attachment, true);
     }
 
-    // Recall disc.
+    // recall disc
     public void Recall()
     {
+        // do not recall a held or returning disc
         if (currentState == DiscState.Held ||
     currentState == DiscState.Returning)
             return;
@@ -210,6 +231,7 @@ public class DiscController : MonoBehaviour
                 enemyAI.EnterStun();
             }
 
+            // pull the enemy towards the player if it can move
             if (!stuckEnemy.isKinematic)
             {
                 Vector3 pullDirection =
@@ -226,21 +248,24 @@ public class DiscController : MonoBehaviour
 
         }
 
+        // start returning the disc
         StartCoroutine(ReturnToPlayer());
     }
 
+    // recall the disc when the enemy dies
     public void ReturnAfterEnemyDeath()
     {
-        // Remove the disc from the enemy
+        // remove the disc from the enemy
         transform.SetParent(null);
 
-        // Remove the reference to the dead enemy
+        // remove the reference to the dead enemy
         stuckEnemy = null;
 
-        // Return the disc to the player
+        // return the disc to the player
         Recall();
     }
 
+    // check for objects between the player and disc
     public bool IsDiscBlocked()
     {
         Vector3 direction =
@@ -257,9 +282,10 @@ public class DiscController : MonoBehaviour
         );
     }
 
-    // Move the disc directly back to the player.
+    // move the disc directly back to the player
     private IEnumerator ReturnToPlayer()
     {
+        // set the disc to returning
         currentState = DiscState.Returning;
 
         transform.SetParent(null);
@@ -270,6 +296,7 @@ public class DiscController : MonoBehaviour
             rb.angularVelocity = Vector3.zero;
         }
 
+        // disable physics and collisions during recall
         rb.isKinematic = true;
 
         discCollider.enabled = false;
@@ -278,7 +305,7 @@ public class DiscController : MonoBehaviour
             transform.position,
             throwOrigin.position) > 0.05f)
         {
-            // Stop returning if a wall blocks the path
+            // stop returning if a wall blocks the path
             if (IsDiscBlocked())
             {
                 currentState = DiscState.Stuck;
@@ -290,7 +317,7 @@ public class DiscController : MonoBehaviour
                 yield break;
             }
 
-            // Continue moving towards the player
+            // continue moving towards the player
             transform.position = Vector3.MoveTowards(
                 transform.position,
                 throwOrigin.position,
@@ -299,10 +326,12 @@ public class DiscController : MonoBehaviour
             yield return null;
         }
 
+        // put the disc back in the player hand
         SetHeld();
 
         stuckEnemy = null;
     }
+    // detect an enemy hit through a trigger
     private void OnTriggerEnter(Collider other)
     {
         if (currentState != DiscState.Flying)
@@ -316,3 +345,6 @@ public class DiscController : MonoBehaviour
         StickToObject(enemy.gameObject);
     }
 }
+
+
+

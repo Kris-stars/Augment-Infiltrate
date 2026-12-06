@@ -1,5 +1,6 @@
 using UnityEngine;
 
+// changes the speed lines based on the speed boost
 public class SpeedLines : MonoBehaviour
 {
     [Header("References")]
@@ -16,32 +17,33 @@ public class SpeedLines : MonoBehaviour
     public float minLength = 5f;
     public float maxLength = 25f;
 
+    // update the particle effects every frame
     private void Update()
     {
-        // Get the current speed boost
+        // get the current speed boost
         float boost = speedManager.speedBoost;
 
-        // Get the particle settings
+        // get the particle settings
         var main = speedParticles.main;
         var emission = speedParticles.emission;
 
-        // Get the particle renderer
+        // get the particle renderer
         ParticleSystemRenderer particleRenderer =
             speedParticles.GetComponent<ParticleSystemRenderer>();
 
-        // Increase the speed of the particles
+        // increase the speed of the particles
         main.startSpeed =
             Mathf.Lerp(minSpeed, maxSpeed, boost);
 
-        // Increase how many particles spawn
+        // increase how many particles spawn
         emission.rateOverTime =
             Mathf.Lerp(minEmission, maxEmission, boost);
 
-        // Increase the length of the particles
+        // increase the length of the particles
         particleRenderer.lengthScale =
             Mathf.Lerp(minLength, maxLength, boost);
 
-        // Play the particles when we have a speed boost
+        // play the particles when we have a speed boost
         if (boost > 0f)
         {
             if (!speedParticles.isPlaying)

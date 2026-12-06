@@ -6,6 +6,7 @@ using TMPro;
 
 
 [RequireComponent(typeof(PlayerInput))]
+// controls player movement input and feedback
 public class PlayerMovement : MonoBehaviour
 {
     [Header("Movement")]
@@ -14,15 +15,15 @@ public class PlayerMovement : MonoBehaviour
     public float sprintSpeed;
     public float wallrunSpeed;
 
-    //maximum movement speeds
+    // maximum movement speeds
     public float maxWalkSpeed;
     public float maxSprintSpeed;
     public float maxWallrunSpeed;
 
     public float groundDrag;
 
-    [Header("Dashing")] 
-    public float maxYSpeed; // set by the Dashing script while a dash is active (0 = no limit)
+    [Header("Dashing")]
+    public float maxYSpeed; // maximum upward speed during a dash
 
     public bool activeGrapple = false;
     public bool grappleMomentum = false;
@@ -53,7 +54,7 @@ public class PlayerMovement : MonoBehaviour
     public float groundCheckExtra = 0.15f;
 
     bool grounded;
-    public bool IsGrounded => grounded; // read by WallRunning
+    public bool IsGrounded => grounded; // allows other scripts to check if the player is grounded
 
     [Header("Slope Handling")]
     public float maxSlopeAngle;
@@ -89,6 +90,24 @@ public class PlayerMovement : MonoBehaviour
     public Animator armsAnimator;
     public WallRunning wr;
 
+    [Header("Movement Sounds")]
+    public AudioSource audioSource;
+    public AudioClip footstepSound;
+    public AudioClip jumpSound;
+    public AudioClip landingSound;
+
+    public float walkStepTime = 0.45f;
+    public float sprintStepTime = 0.25f;
+    public float wallRunStepTime = 0.2f;
+
+    private float footstepTimer;
+    private bool wasGrounded;
+
+    [Header("Disc Audio")]
+    public AudioClip discThrowSound;
+    public AudioClip discRecallSound;
+
+    // current movement state
     public MovementState state;
     public enum MovementState
     {
@@ -107,11 +126,11 @@ public class PlayerMovement : MonoBehaviour
     public bool sliding;
     public bool wallRunning = false;
 
-    // DASH: momentum handling after a dash ends
+    // keep momentum after a dash or slide
     private MovementState lastState;
     private bool keepMomentum;
 
-
+    // get the player components and starting values
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
@@ -130,14 +149,16 @@ public class PlayerMovement : MonoBehaviour
 
     }
 
+    // read the movement input
     public void OnMove(InputValue value)
     {
         moveInput = value.Get<Vector2>();
     }
 
+    // handle jump and wall jump input
     public void OnJump()
     {
-        // when to jump (still allows holding the button to keep jumping)
+        // do not jump during a dash or active grapple
         if (dashing || activeGrapple)
             return;
 
@@ -158,6 +179,7 @@ public class PlayerMovement : MonoBehaviour
 
 
 
+    // toggle sprint when the button is pressed
     public void OnSprint(InputValue value)
     {
         if (value.isPressed)
@@ -165,29 +187,34 @@ public class PlayerMovement : MonoBehaviour
 
     }
 
+    // throw or recall the disc
     public void OnDisc()
     {
         if (discThrower == null)
             return;
 
+        // choose the disc action and play its sound
         if (discThrower.IsDiscHeld())
         {
             armsAnimator.SetTrigger("Attack");
+            audioSource.PlayOneShot(discThrowSound);
             discThrower.ThrowDisc();
         }
         else
         {
             armsAnimator.SetTrigger("Grapple");
+            audioSource.PlayOneShot(discRecallSound);
             discThrower.RecallDisc();
         }
     }
 
+    // update movement states animations sounds and ui
     private void Update()
     {
         // ground check
         CheckGround();
 
-        // Temporarily ignore the ground after grappling
+        // temporarily ignore the ground after grappling
         if (grappleGroundTimer > 0f)
         {
             grappleGroundTimer -= Time.deltaTime;
@@ -195,7 +222,7 @@ public class PlayerMovement : MonoBehaviour
             grounded = false;
         }
 
-        // NEW - End grapple momentum when another movement takes over
+        // end grapple momentum when another movement takes over
         if (grappleMomentum)
         {
             if (grounded || sliding || wallRunning || dashing)
@@ -206,13 +233,16 @@ public class PlayerMovement : MonoBehaviour
 
         StateHandler();
         SpeedControl();
+        FootstepSounds();
+        LandingSound();
         UpdateArmAnimations();
         UpdateScale();
 
+        // stop sprinting when crouching or not moving
         if (crouchHeld || moveInput == Vector2.zero)
             sprintHeld = false;
 
-        // handle drag (no drag while dashing so it doesn't fight the dash force)
+        // apply drag during normal walking and sprinting
         if (!activeGrapple && !grappleMomentum && !sliding && (state == MovementState.walking || state == MovementState.sprinting))
         {
             rb.linearDamping = groundDrag;
@@ -229,19 +259,19 @@ public class PlayerMovement : MonoBehaviour
 
     }
 
+    // apply movement during physics updates
     private void FixedUpdate()
     {
         MovePlayer();
     }
 
-
-
+    // choose the current movement state and speed
     private void StateHandler()
     {
         if (activeGrapple)
             return;
 
-        // Calculate normal movement speed
+        // calculate normal movement speed
         float normalSpeed = speedManager.GetSpeed(
             walkSpeed, maxWalkSpeed);
 
@@ -256,14 +286,14 @@ public class PlayerMovement : MonoBehaviour
                 sprintSpeed, maxSprintSpeed);
         }
 
-        // Dashing
+        // dashing
         if (dashing)
         {
             state = MovementState.dashing;
             keepMomentum = false;
         }
 
-        // Wall running
+        // wall running
         else if (wallRunning)
         {
             state = MovementState.wallrunning;
@@ -273,7 +303,7 @@ public class PlayerMovement : MonoBehaviour
                 wallrunSpeed, maxWallrunSpeed);
         }
 
-        // Sliding
+        // sliding
         else if (sliding)
         {
             state = MovementState.sliding;
@@ -285,7 +315,7 @@ public class PlayerMovement : MonoBehaviour
             moveSpeed = flatVelocity.magnitude;
         }
 
-        // Normal grounded movement
+        // normal grounded movement
         else if (grounded)
         {
             keepMomentum = false;
@@ -301,12 +331,12 @@ public class PlayerMovement : MonoBehaviour
                 state = MovementState.walking;
         }
 
-        // Air movement
+        // air movement
         else
         {
             state = MovementState.air;
 
-            // Preserve the speed after an airborne dash
+            // keep speed after a dash or slide in the air
             if (lastState == MovementState.dashing || lastState == MovementState.sliding)
             {
                 Vector3 flatVelocity = rb.linearVelocity;
@@ -318,22 +348,24 @@ public class PlayerMovement : MonoBehaviour
                 keepMomentum = true;
             }
 
-            // Do not retain an old dash limit during a grapple
+            // do not retain an old dash limit during a grapple
             if (grappleMomentum)
             {
                 keepMomentum = false;
             }
 
-            // Normal air movement
+            // normal air movement
             if (!keepMomentum)
             {
                 moveSpeed = normalSpeed;
             }
         }
 
+        // save the state for the next update
         lastState = state;
     }
 
+    // change player height for crouching and sliding
     private void UpdateScale()
     {
         float targetY = startYScale;
@@ -346,16 +378,17 @@ public class PlayerMovement : MonoBehaviour
         transform.localScale = new Vector3(transform.localScale.x, targetY, transform.localScale.z);
     }
 
-
+    // apply normal movement forces
     private void MovePlayer()
     {
 
+        // let other movement scripts control the player
         if (dashing || sliding || wallRunning || activeGrapple)
         {
             return;
         }
 
-        // NEW - Stop moving when grounded with no input
+        // stop moving on the ground with no input
         if (grounded && moveInput == Vector2.zero && grappleGroundTimer <= 0f)
         {
             rb.linearVelocity = new Vector3(0f, rb.linearVelocity.y, 0f);
@@ -363,7 +396,7 @@ public class PlayerMovement : MonoBehaviour
             return;
         }
 
-        // calculate movement direction (moveInput.y = vertical, moveInput.x = horizontal)
+        // calculate movement direction from player input
         moveDirection = orientation.forward * moveInput.y + orientation.right * moveInput.x;
 
         // on slope
@@ -397,15 +430,17 @@ public class PlayerMovement : MonoBehaviour
 
     }
 
+    // choose when to limit player speed
     private void SpeedControl()
     {
         if (activeGrapple)
             return;
-        if ((grappleMomentum || sliding || wallRunning)&& !dashing)
+        if ((grappleMomentum || sliding || wallRunning) && !dashing)
         {
             return;
         }
 
+        // limit upward speed while dashing
         if (dashing)
         {
             if (maxYSpeed != 0 && rb.linearVelocity.y > maxYSpeed)
@@ -420,6 +455,7 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    // limit movement to the current allowed speed
     private void ClampMoveSpeed()
     {
         // limiting speed on slope
@@ -445,8 +481,10 @@ public class PlayerMovement : MonoBehaviour
 
     }
 
+    // play the jump sound and apply upward force
     private void Jump()
     {
+        audioSource.PlayOneShot(jumpSound);
         exitingSlope = true;
 
         // reset y velocity
@@ -454,6 +492,7 @@ public class PlayerMovement : MonoBehaviour
 
         rb.AddForce(transform.up * jumpForce, ForceMode.Impulse);
     }
+    // allow jumping again after the cooldown
     private void ResetJump()
     {
         readyToJump = true;
@@ -461,12 +500,13 @@ public class PlayerMovement : MonoBehaviour
         exitingSlope = false;
     }
 
+    // check the ground using the player collider
     private void CheckGround()
     {
-        // Get the current size of the player collider
+        // get the current size of the player collider
         Bounds bounds = groundBodyCollider.bounds;
 
-        // Calculate the ground check radius
+        // calculate the ground check radius
         float radius = Mathf.Min(
             bounds.extents.x,
             bounds.extents.z) * 0.85f;
@@ -474,11 +514,11 @@ public class PlayerMovement : MonoBehaviour
         radius = Mathf.Min(
             radius, bounds.extents.y * 0.85f);
 
-        // Calculate how far down to check
+        // calculate how far down to check
         float distance =
             bounds.extents.y - radius + groundCheckExtra;
 
-        // Check for ground underneath the player
+        // check for ground underneath the player
         grounded = Physics.SphereCast(
             bounds.center,
             radius,
@@ -489,7 +529,7 @@ public class PlayerMovement : MonoBehaviour
             QueryTriggerInteraction.Ignore
         );
 
-        // Do not count walls as ground
+        // do not count walls as ground
         if (grounded)
         {
             float angle = Vector3.Angle(
@@ -501,18 +541,20 @@ public class PlayerMovement : MonoBehaviour
             }
         }
 
-        // Ignore the ground while jumping upwards
+        // ignore the ground while jumping upwards
         if (exitingSlope && rb.linearVelocity.y > 0.1f)
         {
             grounded = false;
         }
     }
 
+    // check if the player is on a slope
     public bool OnSlope()
     {
         return GetSlopeAngle() > 0.1f;
     }
 
+    // get the angle of the ground
     public float GetSlopeAngle()
     {
         if (!grounded)
@@ -522,20 +564,22 @@ public class PlayerMovement : MonoBehaviour
             Vector3.up, slopeHit.normal);
     }
 
+    // get the movement direction along the slope
     public Vector3 GetSlopeMoveDirection(Vector3 direction)
     {
         return Vector3.ProjectOnPlane(direction, slopeHit.normal).normalized;
     }
 
+    // display horizontal player speed
     private void UpdateSpeedDisplay()
     {
-        // Get horizontal movement speed
+        // get horizontal movement speed
         Vector3 velocity = rb.linearVelocity;
         velocity.y = 0f;
 
         float currentSpeed = velocity.magnitude;
 
-        // Update the Canvas text
+        // update the canvas text
         if (speedText != null)
         {
             speedText.text = "Speed: " +
@@ -543,20 +587,21 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    // update the level timer display
     private void UpdateTimeDisplay()
     {
-        // Count upwards
+        // count upwards
         if (timerRunning)
         {
             timer += Time.deltaTime;
         }
-        // Calculate hours, minutes and seconds
+        // calculate minutes seconds and milliseconds
 
         int minutes = (int)(timer / 60) % 60;
         int seconds = (int)timer % 60;
         int milliseconds = (int)((timer % 1f) * 1000);
 
-        // Display the clock
+        // display the clock
         timeText.text =
             minutes.ToString("00") + ":" +
             seconds.ToString("00") + "." +
@@ -565,12 +610,14 @@ public class PlayerMovement : MonoBehaviour
 
 
     }
+
+    // stop the level timer
     public void StopTimer()
     {
         timerRunning = false;
     }
 
-    // Return the player's completion time
+    // return the player's completion time
     public string GetCompletionTime()
     {
         int minutes = (int)(timer / 60);
@@ -582,10 +629,11 @@ public class PlayerMovement : MonoBehaviour
                milliseconds.ToString("000");
     }
 
+    // update the first person arm animations
     private void UpdateArmAnimations()
     {
 
-        // Wall running animations
+        // wall running animations
         if (wallRunning && wr.wallRight)
         {
             armsAnimator.SetInteger("WallRun", 2);
@@ -598,8 +646,10 @@ public class PlayerMovement : MonoBehaviour
         {
             armsAnimator.SetInteger("WallRun", 0);
         }
+        // set the air animation state
         armsAnimator.SetBool("Air", state == MovementState.air);
 
+        // choose idle walking or sprinting animation
         if (moveInput == Vector2.zero)
         {
             armsAnimator.SetInteger("Movement", 0);
@@ -616,5 +666,55 @@ public class PlayerMovement : MonoBehaviour
         {
             armsAnimator.SetInteger("Movement", 0);
         }
+    }
+
+    // play footsteps during walking sprinting or wall running
+    private void FootstepSounds()
+    {
+        if ((grounded && moveInput != Vector2.zero &&
+       (state == MovementState.walking ||
+        state == MovementState.sprinting)) ||
+        (wallRunning && !dashing && !activeGrapple))
+        {
+            // count down to the next footstep
+            footstepTimer -= Time.deltaTime;
+
+            if (footstepTimer <= 0f)
+            {
+                audioSource.PlayOneShot(footstepSound);
+
+                // choose the time between footsteps
+                if (wallRunning)
+                {
+                    footstepTimer = wallRunStepTime;
+                }
+                else if (state == MovementState.sprinting)
+                {
+                    footstepTimer = sprintStepTime;
+                }
+                else
+                {
+                    footstepTimer = walkStepTime;
+                }
+            }
+        }
+        else
+        {
+            // reset the timer when not taking steps
+            footstepTimer = 0f;
+        }
+    }
+
+    // play a sound when the player becomes grounded
+    private void LandingSound()
+    {
+        if (grounded && !wasGrounded)
+        {
+
+            audioSource.PlayOneShot(landingSound);
+        }
+
+        // save the ground state for the next frame
+        wasGrounded = grounded;
     }
 }

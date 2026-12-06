@@ -3,6 +3,7 @@ using UnityEngine.InputSystem;
 
 
 [RequireComponent(typeof(PlayerMovement))]
+// controls the player dash
 public class Dashing : MonoBehaviour
 {
     [Header("References")]
@@ -33,7 +34,11 @@ public class Dashing : MonoBehaviour
     private float dashCdTimer;
     private bool canDash = true;
 
+    [Header("Dash Audio")]
+    public AudioClip dashSound;
 
+
+    // get the player components
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
@@ -41,6 +46,7 @@ public class Dashing : MonoBehaviour
         speedManager = GetComponent<SpeedManager>();
     }
 
+    // update the cooldown and reset the dash on the ground
     private void Update()
     {
         if (dashCdTimer > 0)
@@ -52,55 +58,67 @@ public class Dashing : MonoBehaviour
         }
     }
 
-    // Called automatically by PlayerInput (Behavior = Send Messages) for the "Dash" action
+    // called when the player presses dash
     public void OnDash()
     {
         Dash();
     }
 
+    // check if the player can dash and apply the force
     private void Dash()
     {
 
+        // stop if another dash or grapple is active
         if (pm.dashing || pm.activeGrapple) return;
 
+        // check the dash cooldown
         if (dashCdTimer > 0) return;
 
+        // check if the dash has already been used
         if (!canDash) return;
 
         canDash = false;
 
+        // choose the direction reference
         Transform forwardT =
             (useCameraForward && playerCam != null)
             ? playerCam : orientation;
 
         dashCdTimer = dashCd;
 
+        // get the direction of the dash
         Vector3 direction = GetDirection(forwardT);
 
+        // get the dash force based on the speed boost
         float currentDashForce = speedManager.GetSpeed(
             dashForce, maxDashForce);
 
         Vector3 forceToApply = direction * currentDashForce
             + orientation.up * dashUpwardForce;
 
+        // start the dash and play its sound
         pm.dashing = true;
         pm.maxYSpeed = maxDashYSpeed;
+        pm.audioSource.PlayOneShot(dashSound);
 
 
+        // set gravity during the dash
         rb.useGravity = !disableGravity;
 
-        // Reset existing momentum if enabled
+        // reset existing momentum if enabled
         if (resetVel)
         {
             rb.linearVelocity = Vector3.zero;
         }
 
-        // Apply the dash force immediately
+        // apply the dash force immediately
         rb.AddForce(forceToApply, ForceMode.Impulse);
 
+        // end the dash after its duration
         Invoke(nameof(ResetDash), dashDuration);
     }
 
+    // end the dash and restore gravity
     private void ResetDash()
     {
         pm.dashing = false;
@@ -109,9 +127,10 @@ public class Dashing : MonoBehaviour
         rb.useGravity = true;
     }
 
+    // get the direction from player input
     private Vector3 GetDirection(Transform forwardT)
     {
-        // Dash forward if directional dashing is disabled
+        // dash forward if directional dashing is disabled
         // or the player is not pressing a movement key
         if (!allowAllDirections || pm.moveInput == Vector2.zero)
         {

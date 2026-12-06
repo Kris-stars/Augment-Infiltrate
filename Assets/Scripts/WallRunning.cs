@@ -1,7 +1,8 @@
 
 using UnityEngine;
 
-public class WallRunning: MonoBehaviour
+// controls wall running and wall jumping
+public class WallRunning : MonoBehaviour
 {
     [Header("Wallrunning")]
     public LayerMask whatIsWall;
@@ -36,11 +37,12 @@ public class WallRunning: MonoBehaviour
 
     [Header("References")]
     public Transform orientation;
- 
+
     private PlayerMovement pm;
     private Rigidbody rb;
     private SpeedManager sm;
 
+    // get the player components
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
@@ -48,21 +50,24 @@ public class WallRunning: MonoBehaviour
         sm = GetComponent<SpeedManager>();
     }
 
+    // check nearby walls and update the state
     private void Update()
     {
         CheckForWall();
         StateMachine();
     }
 
+    // apply wall running movement during physics updates
     private void FixedUpdate()
     {
         if (pm.wallRunning && !pm.dashing && !pm.activeGrapple)
         {
             WallRunningMovement();
         }
-        
+
     }
 
+    // check for walls on both sides
     private void CheckForWall()
     {
         wallRight = Physics.Raycast(transform.position, orientation.right, out rightWallhit, wallCheckDistance, whatIsWall);
@@ -70,21 +75,23 @@ public class WallRunning: MonoBehaviour
 
     }
 
+    // check if the player is far enough above the ground
     private bool AboveGround()
     {
         return !Physics.Raycast(transform.position, Vector3.down, minJumpHeight, whatIsGround);
     }
 
+    // choose the wall running state
     private void StateMachine()
     {
-        // Getting Inputs
+        // getting inputs
         horizontalInput = pm.moveInput.x;
         verticalInput = pm.moveInput.y;
 
 
         downwardsRunning = pm.crouchHeld;
 
-        // State 1 - Wallrunning
+        // state 1 - wallrunning
         if ((wallLeft || wallRight) && verticalInput > 0 && AboveGround() && !exitingWall && !pm.dashing && !pm.activeGrapple)
         {
             if (!pm.wallRunning)
@@ -104,7 +111,7 @@ public class WallRunning: MonoBehaviour
             if (pm.wallJump) WallJump();
         }
 
-        // State 2 - Exiting
+        // state 2 - exiting
         else if (exitingWall)
         {
             if (pm.wallRunning)
@@ -117,7 +124,7 @@ public class WallRunning: MonoBehaviour
                 exitingWall = false;
         }
 
-        // State 3 - None
+        // state 3 - none
         else
         {
             if (pm.wallRunning)
@@ -125,6 +132,7 @@ public class WallRunning: MonoBehaviour
         }
     }
 
+    // start wall running and reset vertical speed
     private void StartWallRun()
     {
         pm.wallRunning = true;
@@ -136,28 +144,31 @@ public class WallRunning: MonoBehaviour
 
     }
 
+    // apply movement along the wall
     private void WallRunningMovement()
     {
         rb.useGravity = useGravity;
 
+        // get the wall normal and direction along the wall
         Vector3 wallNormal = wallRight ? rightWallhit.normal : leftWallhit.normal;
 
         Vector3 wallForward = Vector3.Cross(wallNormal, transform.up);
 
+        // make the wall direction match the player direction
         if (Vector3.Dot(orientation.forward, wallForward) < 0f)
         {
             wallForward = -wallForward;
         }
 
-        // Calculate the current wall-running speed
+        // calculate the current wall-running speed
         float currentWallRunSpeed = sm.GetSpeed(
             pm.wallrunSpeed, pm.maxWallrunSpeed);
 
-        // Calculate the velocity along the wall
+        // calculate the velocity along the wall
         Vector3 wallVelocity = wallForward.normalized
             * currentWallRunSpeed;
 
-        // Apply the speed immediately
+        // apply the speed immediately
         rb.linearVelocity = new Vector3(
             wallVelocity.x,
             rb.linearVelocity.y,
@@ -177,6 +188,7 @@ public class WallRunning: MonoBehaviour
             rb.AddForce(transform.up * gravityCounterForce, ForceMode.Force);
     }
 
+    // stop wall running and restore gravity
     private void StopWallRun()
     {
         pm.wallRunning = false;
@@ -188,6 +200,7 @@ public class WallRunning: MonoBehaviour
         }
     }
 
+    // jump away from the wall
     private void WallJump()
     {
         // enter exiting wall state

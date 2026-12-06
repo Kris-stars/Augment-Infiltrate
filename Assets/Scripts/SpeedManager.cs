@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
 
+// controls the player speed boost and its display
 public class SpeedManager : MonoBehaviour
 {
     [Header("Speed Boost")]
@@ -20,6 +21,14 @@ public class SpeedManager : MonoBehaviour
     public TextMeshProUGUI speedBoostText;
     public Image speedBoostFill;
 
+    [Header("Damage Audio")]
+    public AudioSource audioSource;
+    public AudioClip playerHitSound;
+
+    [Header("Boost Audio")]
+    public AudioClip boostSound;
+
+    // update the boost timer and ui
     private void Update()
     {
         // decrease the speed boost over time
@@ -37,10 +46,12 @@ public class SpeedManager : MonoBehaviour
             }
         }
 
+        // update the boost bar
         if (speedBoostBar != null)
         {
             speedBoostBar.value = speedBoost;
         }
+        // show the boost as a percentage
         if (speedBoostText != null)
         {
             speedBoostText.text =
@@ -49,11 +60,10 @@ public class SpeedManager : MonoBehaviour
 
         UpdateBoostColour();
     }
-
-
     // increase the speed boost when killing an enemy
     public void AddKill()
     {
+        audioSource.PlayOneShot(boostSound);
         speedBoost += boostPerKill;
 
         // stop the boost going above the maximum
@@ -71,8 +81,10 @@ public class SpeedManager : MonoBehaviour
         boostTimer = boostDelay;
     }
 
+    // reduce the boost when the player gets hit
     public void TakeHit(float boostLoss)
     {
+        audioSource.PlayOneShot(playerHitSound);
         speedBoost -= boostLoss;
 
         if (speedBoost < 0f)
@@ -81,12 +93,13 @@ public class SpeedManager : MonoBehaviour
         }
     }
 
-    // Calculate the current movement speed
+    // calculate the current movement speed
     public float GetSpeed(float minSpeed, float maxSpeed)
     {
         return Mathf.Lerp(minSpeed, maxSpeed, speedBoost);
     }
 
+    // change the boost bar colour based on the boost level
     private void UpdateBoostColour()
     {
         if (speedBoostFill == null)

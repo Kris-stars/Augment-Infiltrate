@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// controls camera rotation and wall run tilt
 public class PlayerCamInput : MonoBehaviour
 {
     [Header("Wall Run Camera Tilt")]
@@ -19,30 +20,34 @@ public class PlayerCamInput : MonoBehaviour
     public float sensY = 12f;
 
     [Header("References")]
-    public Transform orientation;       // the "Orientation" object on your player
-    public PlayerInput playerInput;     // drag the player (the object with PlayerInput) here
+    public Transform orientation;       // player orientation reference
+    public PlayerInput playerInput;     // player input reference
 
     private InputAction lookAction;
     private float xRotation;
     private float yRotation;
 
+    // lock the mouse and get the look input
     private void Start()
     {
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
-        // finds the "Look" action in your Input Actions asset
+        // get the look input action
         lookAction = playerInput.actions["Look"];
     }
 
+    // update camera rotation from mouse input
     private void Update()
     {
-        // mouse delta is already "per frame", so do NOT multiply by Time.deltaTime
+        // read mouse movement for this frame
         Vector2 look = lookAction.ReadValue<Vector2>();
 
+        // apply mouse sensitivity
         float mouseX = look.x * sensX * 0.01f;
         float mouseY = look.y * sensY * 0.01f;
 
+        // update horizontal and vertical rotation
         yRotation += mouseX;
         xRotation -= mouseY;
 
@@ -51,7 +56,7 @@ public class PlayerCamInput : MonoBehaviour
 
         float targetTilt = 0f;
 
-        // Tilt the camera while wall running
+        // tilt the camera while wall running
         if (pm.wallRunning)
         {
             if (wr.wallRight)
@@ -64,16 +69,17 @@ public class PlayerCamInput : MonoBehaviour
             }
         }
 
-        // Smoothly change the camera tilt
+        // smoothly change the camera tilt
         currentTilt = Mathf.Lerp(
             currentTilt,
             targetTilt,
             Time.deltaTime * tiltSpeed);
 
-        // Rotate the camera
+        // rotate the camera
         transform.rotation = Quaternion.Euler(
             xRotation, yRotation, currentTilt);
 
+        // rotate the player orientation horizontally
         orientation.rotation = Quaternion.Euler(0, yRotation, 0);
     }
 }

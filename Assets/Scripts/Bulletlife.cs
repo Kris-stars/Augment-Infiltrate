@@ -1,6 +1,7 @@
 
 using UnityEngine;
 
+// handles bullet hits and blocking
 public class Bulletlife : MonoBehaviour
 {
     public float reflectSpeedMultiplier = 1.5f; // bounced bullets go a bit faster
@@ -10,47 +11,46 @@ public class Bulletlife : MonoBehaviour
     private bool reflected = false;
 
 
+    // get the bullet rigidbody
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
-        
+
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        // Hit the player (only before it's been blocked)
+        // hit the player (only before it's been blocked)
         if (!reflected && other.CompareTag("Player"))
         {
+            // reduce the player speed boost
             SpeedManager sm = other.GetComponentInParent<SpeedManager>();
             sm.TakeHit(bulletBoostLoss);
-
-            
-
-            
 
             Destroy(gameObject);
             return;
         }
 
-        // Blocked: turn around
+        // blocked: turn around
         if (!reflected && other.CompareTag("Block"))
         {
             Reflect();
             return;
         }
 
-        // Reflected bullet hits an enemy: stun it
+        // reflected bullet hits an enemy: stun it
         if (reflected && other.CompareTag("Enemy"))
         {
             EnemyAI enemy = other.GetComponentInParent<EnemyAI>();
             if (enemy != null)
                 enemy.EnterStun();
 
-            Debug.Log("Reflected bullet hit the enemy!");
+            
             Destroy(gameObject);
         }
     }
 
+    // send the bullet back towards the enemy
     private void Reflect()
     {
         reflected = true;
@@ -59,6 +59,5 @@ public class Bulletlife : MonoBehaviour
         rb.linearVelocity = -rb.linearVelocity * reflectSpeedMultiplier;
         transform.rotation = Quaternion.LookRotation(rb.linearVelocity);
 
-        Debug.Log("Bullet blocked and sent back!");
     }
 }

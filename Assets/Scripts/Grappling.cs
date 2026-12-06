@@ -4,6 +4,7 @@ using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
 [RequireComponent(typeof(PlayerMovement))]
+// controls the grapple movement and line effect
 public class Grappling : MonoBehaviour
 {
     [Header("References")]
@@ -23,14 +24,14 @@ public class Grappling : MonoBehaviour
     public float maxGrappleDistance = 30f;
     public float grappleDelayTime = 0.2f;
 
-    // Grapple force
+    // grapple force
     public float grappleForce = 20f;
     public float maxGrappleForce = 40f;
 
     [Range(0f, 1f)]
     public float momentumRetention = 0.25f;
 
-    // Launch direction
+    // launch direction
     [Range(0f, 1f)]
     public float grappleSlerp = 0.25f;
 
@@ -49,8 +50,12 @@ public class Grappling : MonoBehaviour
 
     public Animator armsAnimator;
 
+    [Header("Grapple Audio")]
+    public AudioClip grappleSound;
 
 
+
+    // get the player components and set up the line
     private void Start()
     {
         pm = GetComponent<PlayerMovement>();
@@ -61,6 +66,7 @@ public class Grappling : MonoBehaviour
         grappleLine.enabled = false;
     }
 
+    // count down the grapple cooldown
     private void Update()
     {
         if (grapplingCdTimer > 0f)
@@ -69,16 +75,18 @@ public class Grappling : MonoBehaviour
         }
     }
 
-    // Called by Unity's Input System.
+    // called by unity's input system
     public void OnGrapple()
     {
         StartGrapple();
     }
 
+    // check for a grapple point and start the grapple
     private void StartGrapple()
     {
         RaycastHit hit;
 
+        // stop if there is no valid grapple point
         if (!FindGrapplePoint(out hit))
             return;
 
@@ -87,8 +95,10 @@ public class Grappling : MonoBehaviour
         grappling = true;
         pm.activeGrapple = true;
 
+        // play the grapple animation and sound
         armsAnimator.SetTrigger("Grapple");
-
+        pm.audioSource.PlayOneShot(grappleSound);
+        // stop any old line animation
         if (lineCoroutine != null)
         {
             StopCoroutine(lineCoroutine);
@@ -98,38 +108,38 @@ public class Grappling : MonoBehaviour
             StartCoroutine(GrappleLineAnimation());
 
     }
-
+    // apply the grapple force to the player
     private void ExecuteGrapple()
     {
         if (!grappling)
             return;
-        // Get the direction towards the grapple point
+        // get the direction towards the grapple point
         Vector3 grappleDirection =
             (grapplePoint - transform.position).normalized;
 
-        // Calculate the upward launch direction
+        // calculate the upward launch direction
         Vector3 launchDirection = Vector3.Slerp(
             grappleDirection,
             Vector3.up,
             grappleSlerp);
 
-        // Calculate the boosted grapple force
+        // calculate the boosted grapple force
         float currentGrappleForce = sm.GetSpeed(
             grappleForce, maxGrappleForce);
 
-        // Enable normal gravity
+        // enable normal gravity
         rb.useGravity = true;
 
-        // NEW - Remember grapple momentum
+        // keep grapple momentum
         pm.grappleMomentum = true;
 
-        // Temporarily ignore ground detection
+        // temporarily ignore ground detection
         pm.grappleGroundTimer = pm.grappleGroundIgnoreTime;
 
-        // Retain some of the player's existing momentum
+        // retain some of the player's existing momentum
         rb.linearVelocity = rb.linearVelocity * momentumRetention;
 
-        // Launch the player
+        // launch the player
         rb.AddForce(
             launchDirection.normalized * currentGrappleForce,
             ForceMode.Impulse);
@@ -138,6 +148,7 @@ public class Grappling : MonoBehaviour
     }
 
 
+    // end the grapple and start the cooldown
     public void StopGrapple()
     {
 
@@ -153,13 +164,14 @@ public class Grappling : MonoBehaviour
 
     }
 
+    // animate the grapple line
     private IEnumerator GrappleLineAnimation()
     {
         grappleLine.enabled = true;
 
         float timer = 0f;
 
-        // Extend the line towards the wall
+        // extend the line towards the wall
         while (timer < grappleDelayTime)
         {
             timer += Time.deltaTime;
@@ -178,19 +190,19 @@ public class Grappling : MonoBehaviour
             yield return null;
         }
 
-        // Make sure the line reaches the wall
+        // make sure the line reaches the wall
         grappleLine.SetPosition(
             0, grappleLaunchPoint.position);
 
         grappleLine.SetPosition(
             1, grapplePoint);
 
-        // Launch the player using our existing code
+        // launch the player using our existing code
         ExecuteGrapple();
 
         timer = 0f;
 
-        // Retract the line back towards the launcher
+        // retract the line back towards the launcher
         while (timer < retractTime)
         {
             timer += Time.deltaTime;
@@ -209,11 +221,12 @@ public class Grappling : MonoBehaviour
             yield return null;
         }
 
-        // Hide the line
+        // hide the line
         grappleLine.enabled = false;
         lineCoroutine = null;
     }
 
+    // check if a valid grapple surface is in range
     private bool FindGrapplePoint(out RaycastHit hit)
     {
         hit = default;
@@ -224,7 +237,7 @@ public class Grappling : MonoBehaviour
             return false;
         }
 
-        // Detect grapple surfaces and obstacles
+        // detect grapple surfaces and obstacles
         if (Physics.Raycast(
             cam.position,
             cam.forward,
@@ -233,7 +246,7 @@ public class Grappling : MonoBehaviour
             whatIsGrappleable | grappleObstacles,
             QueryTriggerInteraction.Ignore))
         {
-            // Check whether the first object hit
+            // check whether the first object hit
             // is actually grappleable
             return (whatIsGrappleable.value &
                 (1 << hit.collider.gameObject.layer)) != 0;
@@ -242,6 +255,7 @@ public class Grappling : MonoBehaviour
         return false;
     }
 
+    // tell the crosshair if grappling is available
     public bool CanGrapple()
     {
         RaycastHit hit;

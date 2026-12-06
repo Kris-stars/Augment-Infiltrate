@@ -183,6 +183,9 @@ MonoBehaviour:
   bulletSpeed: 20
   minimumShootDistance: 5
   hitParticles: {fileID: 5640678646352397143}
+  enemyAttackSound: {fileID: 8300000, guid: 0d3c3c646407d7643a4fde51fdae7214, type: 3}
+  enemyDeathSound: {fileID: 8300000, guid: ac5310b0a4f66bc469849531d0bc051b, type: 3}
+  enemyStunSound: {fileID: 8300000, guid: abba2eae4c4ad444f9194e11e17c3c6e, type: 3}
 --- !u!1 &8254474659883414936
 GameObject:
   m_ObjectHideFlags: 0

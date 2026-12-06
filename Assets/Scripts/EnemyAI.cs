@@ -1,8 +1,9 @@
-
 using UnityEngine;
 
+// controls enemy movement attacks and health
 public class EnemyAI : MonoBehaviour
 {
+    // possible enemy states
     public enum State
     {
         Patrol,
@@ -43,6 +44,7 @@ public class EnemyAI : MonoBehaviour
     private float stunTimer = 0f;
 
     Rigidbody rb;
+    Rigidbody playerRb;
     LayerMask layerMask;
     MeshRenderer meshRenderer;
     private SpeedManager sm;
@@ -60,9 +62,16 @@ public class EnemyAI : MonoBehaviour
     [Header("Enemy Effects")]
     public ParticleSystem hitParticles;
 
+    [Header("Enemy Audio")]
+    public AudioClip enemyAttackSound;
+    public AudioClip enemyDeathSound;
+    public AudioClip enemyStunSound;
+
+    // get the enemy and player components
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
+        playerRb = player.GetComponentInParent<Rigidbody>();
         rb.freezeRotation = true;
         layerMask = LayerMask.GetMask("Block");
         meshRenderer = rb.GetComponent<MeshRenderer>();
@@ -71,15 +80,14 @@ public class EnemyAI : MonoBehaviour
         currentHealth = maxHealth;
     }
 
-
-
+    // update enemy behaviour during physics updates
     void FixedUpdate()
     {
 
         if (isDead)
             return;
 
-        // Enemy state machine
+        // enemy state machine
         switch (currentState)
         {
             case State.Patrol:
@@ -111,7 +119,7 @@ public class EnemyAI : MonoBehaviour
         attackTimer -= Time.fixedDeltaTime;
         UpdateAnimation();
 
-        // Check for a block during an attack
+        // check for a block during an attack
         if (currentState != State.Attack || !windingUp)
             return;
 
@@ -131,10 +139,18 @@ public class EnemyAI : MonoBehaviour
         }
     }
 
+    // stun the enemy and reset its attack
     public void EnterStun()
     {
         if (isDead)
             return;
+
+        // only play the sound when first stunned
+        if (currentState != State.Stuned)
+        {
+            AudioSource.PlayClipAtPoint(enemyStunSound,
+                transform.position, 0.5f);
+        }
 
         StopMovement();
 
@@ -148,6 +164,7 @@ public class EnemyAI : MonoBehaviour
         currentState = State.Stuned;
     }
 
+    // move between patrol points
     void Patrol()
     {
         if (patrolPoints != null &&
@@ -157,6 +174,7 @@ public class EnemyAI : MonoBehaviour
 
             MoveTowards(point.position, patrolSpeed);
 
+            // move to the next patrol point when close enough
             if (Vector3.Distance(
                 transform.position,
                 point.position) < 0.3f)
@@ -170,6 +188,7 @@ public class EnemyAI : MonoBehaviour
             StopMovement();
         }
 
+        // start chasing when the player is close
         if (Vector3.Distance(
             transform.position,
             player.position) < chaseDistance)
@@ -178,7 +197,7 @@ public class EnemyAI : MonoBehaviour
         }
     }
 
-
+    // follow the player and check attack range
     void Chase()
     {
         meshRenderer.material.color = Color.black;
@@ -189,6 +208,7 @@ public class EnemyAI : MonoBehaviour
         if (dist > chaseDistance + 2f)
             currentState = State.Patrol;
 
+        // choose the range based on enemy type
         float range;
 
         if (attack)
@@ -203,7 +223,8 @@ public class EnemyAI : MonoBehaviour
             currentState = State.Attack;
     }
 
-   
+
+    // control ranged attacks
     void Shoot()
     {
         float distance = Vector3.Distance(transform.position, player.position);
@@ -216,6 +237,7 @@ public class EnemyAI : MonoBehaviour
 
         }
 
+        // move away if the player gets too close
         if (distance < minimumShootDistance)
         {
             Vector3 awayDirection =
@@ -236,23 +258,35 @@ public class EnemyAI : MonoBehaviour
         {
             StopMovement();
         }
-
         // turn to face the player (flat, so the enemy doesn't tilt)
         Vector3 lookPos = new Vector3(player.position.x, transform.position.y, player.position.z);
         transform.LookAt(lookPos);
 
+        // count down until the next shot
         bulletTimer -= Time.deltaTime;
         if (bulletTimer <= 0f)
         {
 
             animator.SetTrigger("Attack");
 
-            // aim straight at the player from the gun
-            Vector3 dir = (player.position - firePoint.position).normalized;
+            AudioSource.PlayClipAtPoint(enemyAttackSound,
+                transform.position, 0.5f);
 
+            // calculate how long the bullet takes to reach the player
+            float travelTime = Vector3.Distance(
+                firePoint.position, player.position) / bulletSpeed;
+
+            // predict where the player will be
+            Vector3 predictedPosition = player.position +
+                playerRb.linearVelocity * travelTime;
+
+            // aim towards the predicted position
+            Vector3 dir = (predictedPosition - firePoint.position).normalized;
+
+            // spawn the bullet facing the predicted position
             GameObject bullet = Instantiate(bulletPrefab, firePoint.position, Quaternion.LookRotation(dir));
             Rigidbody bulletRb = bullet.GetComponent<Rigidbody>();
-           
+
 
             if (bulletRb != null)
             {
@@ -264,15 +298,16 @@ public class EnemyAI : MonoBehaviour
             bulletTimer = fireRate;
         }
     }
+    // control melee attacks
     void Attack()
     {
-        Vector3 lookPos = new Vector3(player.position.x,transform.position.y,player.position.z);
+        Vector3 lookPos = new Vector3(player.position.x, transform.position.y, player.position.z);
 
         transform.LookAt(lookPos);
 
         float dist = Vector3.Distance(transform.position, player.position);
 
-        // Player moved out of range: cancel any wind up and go back to chasing
+        // player moved out of range: cancel any wind up and go back to chasing
         if (dist > attackDistance)
         {
             windingUp = false;
@@ -284,15 +319,17 @@ public class EnemyAI : MonoBehaviour
 
         if (windingUp)
         {
-            // Wind up in progress
+            // wind up in progress
             windUpTimer -= Time.deltaTime;
 
             if (windUpTimer <= 0f)
             {
-                // Wind up finished without being blocked -> do the attack
+                // wind up finished without being blocked -> do the attack
                 windingUp = false;
 
                 animator.SetTrigger("Attack");
+
+                AudioSource.PlayClipAtPoint(enemyAttackSound, transform.position, 0.5f);
 
 
                 sm.TakeHit(meleeBoostLoss);
@@ -300,12 +337,12 @@ public class EnemyAI : MonoBehaviour
 
                 attackTimer = attackCooldown;
 
-               
+
             }
         }
         else if (attackTimer <= 0f)
         {
-            // Start winding up
+            // start winding up
             windingUp = true;
             windUpTimer = windUpTime;
             meshRenderer.material.color = Color.yellow;
@@ -326,6 +363,7 @@ public class EnemyAI : MonoBehaviour
         }
     }
 
+    // move the enemy towards a target
     void MoveTowards(Vector3 target, float speed)
     {
         Vector3 dir = target - transform.position;
@@ -334,16 +372,16 @@ public class EnemyAI : MonoBehaviour
 
         dir.Normalize();
 
-        // Calculate horizontal movement
+        // calculate horizontal movement
         Vector3 velocity = dir * speed;
 
-        // Preserve gravity and vertical movement
+        // preserve gravity and vertical movement
         rb.linearVelocity = new Vector3(
             velocity.x,
             rb.linearVelocity.y,
             velocity.z);
 
-        // Face the movement direction
+        // face the movement direction
         if (dir != Vector3.zero)
         {
             transform.rotation =
@@ -351,6 +389,7 @@ public class EnemyAI : MonoBehaviour
         }
     }
 
+    // stop horizontal movement
     private void StopMovement()
     {
         rb.linearVelocity = new Vector3(
@@ -359,30 +398,33 @@ public class EnemyAI : MonoBehaviour
             0f);
     }
 
+    // draw the chase and attack ranges
     void OnDrawGizmosSelected()
     {
         Gizmos.DrawWireSphere(transform.position, chaseDistance);
         Gizmos.DrawWireSphere(transform.position, attackDistance);
     }
 
+    // reduce enemy health when hit
     public void TakeDamage(float damage)
     {
         if (isDead)
             return;
 
-        // Remove health
+        // remove health
         currentHealth -= damage;
 
         hitParticles.Play();
 
 
-        // Check if the enemy has died
+        // check if the enemy has died
         if (currentHealth <= 0f)
         {
             Die(true);
         }
     }
 
+    // handle enemy death
     public void Die(bool returnDisc)
     {
         if (isDead)
@@ -391,13 +433,17 @@ public class EnemyAI : MonoBehaviour
         isDead = true;
         currentHealth = 0f;
 
+        AudioSource.PlayClipAtPoint(enemyDeathSound,
+        transform.position, 0.7f);
+
         StopMovement();
 
-        // Play death animation
+        // play death animation
         animator.ResetTrigger("Attack");
 
         animator.SetInteger("Movement", 4);
 
+        // return the disc if needed
         if (returnDisc)
         {
             DiscController disc = GetComponentInChildren<DiscController>();
@@ -408,10 +454,12 @@ public class EnemyAI : MonoBehaviour
             }
         }
 
+        // reward the player for the kill
         if (sm != null)
         {
             sm.AddKill();
         }
+        // disable enemy collisions and physics
         GetComponent<CapsuleCollider>().enabled = false;
         rb.isKinematic = true;
 
@@ -420,6 +468,7 @@ public class EnemyAI : MonoBehaviour
         Destroy(gameObject, 2f);
     }
 
+    // update the enemy animation based on its state
     private void UpdateAnimation()
     {
 
